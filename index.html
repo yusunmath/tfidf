@@ -1,0 +1,1100 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TF-IDF 탐구실</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: 수학 교실의 차분한 실험 노트 — 단계가 분명하고 숫자가 또렷하다.
+IDEA: 모눈 공책 위에 표를 채워 가며 계산하는 학습지.
+PICTURE: 각 단계의 표·칩·단어 구름 자체가 화면의 주인공.
+COLOUR and TYPE: 흰 바탕, 짙은 잉크, 코발트 파랑, 핵심어는 형광펜 노랑. IBM Plex Sans KR.
+LAYOUT: 위에 단계 탭, 한 번에 한 단계, 아래에 이전·다음.
+*/
+:root{color-scheme:light dark;--bg:#ffffff;--ink:#141821;--mute:#5b6272;--line:#dfe3ea;--soft:#f3f5f9;--pri:#1d4ed8;--c2:#c2410c;--pri-ink:#ffffff;--hl:#ffe066;--grid:#e8eefb;--bad:#b42318;--ok:#0b7a43}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0f1218;--ink:#e8ebf2;--mute:#9aa3b5;--line:#2a303c;--soft:#171b24;--pri:#7aa2ff;--c2:#fb923c;--pri-ink:#0f1218;--hl:#6b5a12;--grid:#1a2130;--bad:#ff8a80;--ok:#6fd3a0}}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark;--bg:#0f1218;--ink:#e8ebf2;--mute:#9aa3b5;--line:#2a303c;--soft:#171b24;--pri:#7aa2ff;--c2:#fb923c;--pri-ink:#0f1218;--hl:#6b5a12;--grid:#1a2130;--bad:#ff8a80;--ok:#6fd3a0}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "IBM Plex Sans KR",system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+.wrap{max-width:1180px;margin:0 auto}
+header.band{background-color:var(--bg);background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:22px 22px;border-bottom:3px solid var(--ink);padding-bottom:18px}
+h1{font-size:clamp(30px,5vw,44px);line-height:1.05;margin:0 0 8px;letter-spacing:-.02em;text-wrap:balance}
+h1 b{background:linear-gradient(transparent 55%,var(--hl) 55%);padding:0 .08em}
+.lead{margin:0;color:var(--mute);max-width:62ch}
+h2{font-size:26px;line-height:1.15;margin:0 0 6px}
+h3{font-size:18px;margin:22px 0 8px}
+p{margin:.4em 0}
+.mute{color:var(--mute)}.small{font-size:14px}
+nav.steps{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+nav.steps .scroll{display:flex;gap:6px;padding:8px max(4vw,16px);max-width:1240px;margin:0 auto}
+nav.steps a{flex:none;display:flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border-radius:22px;color:var(--ink);text-decoration:none;font-weight:600;font-size:15px;border:1px solid transparent}
+nav.steps a span{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--soft);font-size:13px}
+nav.steps a[aria-current=page]{background:var(--ink);color:var(--bg)}
+nav.steps a[aria-current=page] span{background:var(--bg);color:var(--ink)}
+.scroll{overflow-x:auto}
+section.step{display:none}section.step.on{display:block}
+.card{border:1px solid var(--line);border-radius:14px;padding:16px;background:var(--bg);margin:14px 0}
+.soft{background:var(--soft);border-color:transparent}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:14px}
+button,.btn,select,input,textarea{font:inherit;color:inherit}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.btn:hover{border-color:var(--ink)}
+.btn.pri{background:var(--pri);border-color:var(--pri);color:var(--pri-ink)}
+.btn.ghost{border-color:transparent;background:transparent;color:var(--pri)}
+.btn.sm{min-height:36px;padding:0 12px;font-size:14px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:3px solid var(--pri);outline-offset:2px}
+select,input[type=text],input[type=number],textarea{min-height:44px;font-size:16px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:8px 12px}
+textarea{width:100%;min-height:150px;resize:vertical;line-height:1.55}
+label.opt{display:inline-flex;align-items:center;gap:8px;min-height:44px;cursor:pointer}
+input[type=checkbox],input[type=radio]{width:20px;height:20px;accent-color:var(--pri)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;flex-wrap:wrap}
+.seg label{display:flex;align-items:center;min-height:42px;padding:0 14px;cursor:pointer;font-weight:500;font-size:15px}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg label.on{background:var(--ink);color:var(--bg)}
+.seg label.kf{outline:3px solid var(--pri);outline-offset:-3px}
+.doc{border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0}
+.doc .head{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.doc .head input{flex:1;font-weight:600}
+.doc textarea{min-height:84px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{min-height:36px;padding:0 12px;border-radius:18px;border:1px solid var(--line);background:var(--soft);cursor:pointer;font-size:15px;font-weight:500}
+.chip:hover{border-color:var(--pri)}
+.chip.add{background:transparent;border-style:dashed;color:var(--pri)}
+.chip.stop{background:transparent}
+.chip.stop::after{content:" ×";color:var(--mute)}
+.orig{font-size:15px;margin:0;line-height:1.9}
+.ej{border-radius:4px;padding:1px 1px;transition:background .12s}
+.ej.gone{cursor:help;color:var(--mute);text-decoration:line-through;text-decoration-color:var(--mute)}
+.ej.on{background:var(--hl);color:var(--ink);text-decoration:none;box-shadow:0 0 0 2px var(--hl)}
+.chip.on{background:var(--hl);border-color:var(--ink)}
+.kstat{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;background:var(--bg);border:1px solid var(--line);margin-bottom:12px;font-size:15px}
+.kstat .dot{width:10px;height:10px;border-radius:50%;background:var(--mute);flex:none}
+.kstat.ready .dot{background:var(--ok)}.kstat.failed .dot{background:var(--bad)}
+.kstat .bar2{flex:1 1 160px;height:8px;border-radius:4px;background:var(--soft);overflow:hidden;min-width:120px}
+.kstat .bar2 i{display:block;height:100%;background:var(--pri);width:0}
+.posrow label.dis{opacity:.45;pointer-events:none}
+footer.band{border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
+footer a{color:inherit}
+@media(prefers-reduced-motion:reduce){.ej{transition:none}}
+.badge{display:inline-block;font-size:13px;padding:2px 8px;border-radius:8px;background:var(--soft);color:var(--mute);font-weight:600}
+.badge.warn{background:var(--hl);color:var(--ink)}
+.formula{font-size:17px;padding:12px 16px;border-left:4px solid var(--pri);background:var(--soft);border-radius:0 10px 10px 0;margin:10px 0}
+.formula b{color:var(--pri)}
+table.t{border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:15px;min-width:100%}
+table.t th,table.t td{border:1px solid var(--line);padding:8px 10px;white-space:nowrap}
+table.t thead th{background:var(--soft);font-weight:600;position:sticky;top:0}
+table.t tbody th{text-align:left;font-weight:600;background:var(--bg);position:sticky;left:0}
+table.t td{text-align:right;cursor:pointer}
+table.t td:hover{outline:2px solid var(--pri);outline-offset:-2px}
+table.t td.sel{outline:3px solid var(--pri);outline-offset:-3px}
+table.t td.hl{background:var(--hl);font-weight:700}
+table.t td.z{color:var(--mute)}
+table.t tr.sum th,table.t tr.sum td{border-top:2px solid var(--ink);font-weight:600}
+.tbox{overflow:auto;max-height:62vh;border-radius:10px;border:1px solid var(--line)}
+.tbox table.t{border:0}
+.explain{min-height:56px;padding:12px 16px;border-radius:10px;background:var(--soft);margin-top:10px;font-variant-numeric:tabular-nums}
+.explain b{color:var(--pri)}
+.vec{font-variant-numeric:tabular-nums;overflow-wrap:anywhere;font-size:15px}
+mark{background:var(--hl);color:inherit;border-radius:3px;padding:0 2px;font-weight:600}
+.keys{display:flex;flex-wrap:wrap;gap:6px}
+.key{padding:4px 10px;border-radius:8px;border:1px solid var(--line);font-weight:600;font-size:15px}
+.key small{font-weight:500;color:var(--mute);margin-left:4px}
+.check{border-left:4px solid var(--ok)}
+.check.no{border-left-color:var(--bad)}
+.ok{color:var(--ok);font-weight:700}.no{color:var(--bad);font-weight:700}
+.fig{position:relative;height:360px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--bg)}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%}
+.bars{display:grid;gap:6px}
+.bar{display:grid;grid-template-columns:7.5em 1fr 3.6em;gap:8px;align-items:center;font-size:15px}
+.bar .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar .track{height:18px;background:var(--soft);border-radius:0 4px 4px 0}
+.bar .fill{height:100%;background:var(--pri);border-radius:0 4px 4px 0}
+.bars.ti .fill{background:var(--c2)}
+.sw{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:8px;vertical-align:0}
+.bar .v{text-align:right;font-variant-numeric:tabular-nums}
+.heat td{min-width:72px}
+.foot{display:flex;justify-content:space-between;gap:8px;margin-top:26px;padding-top:16px;border-top:1px solid var(--line)}
+.sheet{position:fixed;inset:0;z-index:20;display:none;align-items:flex-end;justify-content:center;background:rgb(0 0 0 / .35)}
+.sheet.on{display:flex}
+.sheet .panel{width:min(560px,100%);background:var(--bg);border-radius:18px 18px 0 0;padding:18px 18px max(18px,env(safe-area-inset-bottom));max-height:88vh;overflow:auto}
+@media(min-width:700px){.sheet{align-items:center}.sheet .panel{border-radius:18px}}
+.sheet .acts{display:grid;gap:8px;margin-top:12px}
+.sheet .acts .btn{justify-content:center}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:12px;z-index:30;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none;max-width:min(560px,90vw);text-align:center}
+.toast.on{opacity:1}
+.drop{border:2px dashed var(--line);border-radius:12px;padding:14px;text-align:center}
+.drop.over{border-color:var(--pri);background:var(--soft)}
+details summary{cursor:pointer;font-weight:600;min-height:36px;display:flex;align-items:center}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+@media(max-width:600px){table.t{font-size:13px}.bar{grid-template-columns:5.5em 1fr 3em}h2{font-size:22px}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+  <h1><b>TF-IDF</b> 탐구실</h1>
+  <p class="lead">여러 문서를 넣고, 단어를 고르고, TF → DF → IDF → TF-IDF를 한 단계씩 계산해 봅니다. 문서끼리 얼마나 닮았는지 유사도도 구할 수 있어요.</p>
+  <p class="small mute" id="restoreNote" hidden>지난번 작업을 불러왔어요. <button class="btn ghost sm" id="resetAll" type="button">처음부터 새로 시작</button></p>
+</div></header>
+
+<nav class="steps" aria-label="단계"><div class="scroll" id="nav"></div></nav>
+
+<main class="band"><div class="wrap">
+
+<!-- STEP 1 -->
+<section class="step" id="s1">
+  <h2>1. 문서 입력</h2>
+  <p class="mute">분석할 문서를 넣어요. 붙여넣기, 엑셀·CSV·텍스트 파일, 예시 문구 중 편한 방법을 쓰세요. 최종 문서 목록은 아래 카드에서 확인하고 고칠 수 있어요.</p>
+
+  <div class="card soft">
+    <div class="row" style="justify-content:space-between">
+      <span><strong>예시 문구</strong> <span class="small mute" style="margin-left:6px">출처: 인공지능 수학(씨마스)</span></span>
+      <span class="small mute">누르면 예시 문서가 문서 목록에 들어와요</span>
+    </div>
+    <div class="row" id="exBtns" style="margin-top:8px"></div>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <h3 style="margin-top:0">붙여넣기</h3>
+      <textarea id="paste" placeholder="여러 문서를 한꺼번에 붙여넣으세요.&#10;&#10;예)&#10;배달도 정말 빨랐고 양도 많았어요.&#10;프라이드치킨이 맛있어서 추천합니다."></textarea>
+      <p class="small" style="margin:10px 0 4px"><strong>문서 나누는 기준</strong></p>
+      <div class="seg" id="splitSeg">
+        <label><input type="radio" name="split" value="auto" checked>자동</label>
+        <label><input type="radio" name="split" value="line">한 줄 = 한 문서</label>
+        <label><input type="radio" name="split" value="blank">빈 줄로 구분</label>
+        <label><input type="radio" name="split" value="sent">문장마다</label>
+      </div>
+      <p class="small mute" id="splitPreview" style="margin-top:8px">문서 0개로 나뉘어요.</p>
+      <div class="row">
+        <button class="btn pri" id="pasteReplace" type="button">문서로 나누기</button>
+        <button class="btn" id="pasteAdd" type="button">기존 문서에 추가</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-top:0">파일 불러오기</h3>
+      <div class="drop" id="drop">
+        <p>엑셀(.xlsx, .xls), CSV, 텍스트(.txt) 파일</p>
+        <label class="btn" for="file">파일 고르기</label>
+        <input type="file" id="file" accept=".xlsx,.xls,.csv,.txt" multiple hidden>
+        <p class="small mute">엑셀·CSV는 한 행이 한 문서, 텍스트 파일은 파일 하나가 한 문서가 돼요.</p>
+      </div>
+      <div id="importBox" hidden>
+        <p class="small" id="importInfo"></p>
+        <div class="row">
+          <label class="small">시트 <select id="impSheet"></select></label>
+          <label class="opt small"><input type="checkbox" id="impHeader" checked>첫 행은 제목</label>
+        </div>
+        <div class="row">
+          <label class="small">본문 열 <select id="impText"></select></label>
+          <label class="small">이름 열 <select id="impName"></select></label>
+        </div>
+        <label class="opt small"><input type="checkbox" id="impGroup">이름이 같은 행은 하나의 문서로 합치기</label>
+        <div class="tbox" style="max-height:180px;margin:8px 0"><table class="t" id="impPrev"></table></div>
+        <div class="row">
+          <button class="btn pri" id="impReplace" type="button">문서로 가져오기</button>
+          <button class="btn" id="impAdd" type="button">기존 문서에 추가</button>
+          <button class="btn ghost" id="impCancel" type="button">취소</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row" style="justify-content:space-between;margin-top:18px">
+    <h3 style="margin:0">문서 목록 <span class="badge" id="docCount">0개</span></h3>
+    <div class="row">
+      <button class="btn sm" id="addDoc" type="button">+ 문서 추가</button>
+      <button class="btn sm ghost" id="clearDocs" type="button">모두 지우기</button>
+    </div>
+  </div>
+  <div id="docList"></div>
+  <div class="foot"><span></span><button class="btn pri" data-go="2" type="button">다음: 단어 추출 →</button></div>
+</section>
+
+<!-- STEP 2 -->
+<section class="step" id="s2">
+  <h2>2. 단어 추출</h2>
+  <p class="mute">문서에서 문장 부호와 불용어(분석에 의미가 적은 단어)를 빼고, 형태소 분석으로 품사를 구분해, 동사·형용사는 원형(단호하되 → 단호하다, 빨랐고 → 빠르다)으로, 명사는 조사를 떼어 정리해요. 자동 추출은 초안이니, <strong>단어를 눌러서</strong> 고치고 합치고 지우세요.</p>
+  <p class="small mute">단어에 마우스를 올리면 원문에서 어디서 나왔는지 노랗게 표시돼요. 원문에서 <span style="text-decoration:line-through">줄 그은 말</span>은 분석에서 빠진 말이고, 누르면 왜 빠졌는지 알려 줘요.</p>
+  <div class="card soft">
+    <div class="kstat" id="kStat" role="status"></div>
+    <div class="row">
+      <strong>추출 방법</strong>
+      <div class="seg" id="modeSeg">
+        <label><input type="radio" name="mode" value="auto" checked>자동</label>
+        <label><input type="radio" name="mode" value="eojeol">어절 그대로</label>
+      </div>
+    </div>
+    <div class="row posrow" id="posRow" style="margin-top:6px">
+      <strong>추출할 품사</strong>
+      <label class="opt small"><input type="checkbox" data-pos="N">명사</label>
+      <label class="opt small"><input type="checkbox" data-pos="V">동사</label>
+      <label class="opt small"><input type="checkbox" data-pos="A">형용사</label>
+      <label class="opt small"><input type="checkbox" data-pos="M">부사</label>
+      <span class="small mute" id="posNote"></span>
+    </div>
+    <div class="row">
+      <button class="btn pri" id="extract" type="button">모든 문서 다시 추출</button>
+      <button class="btn" id="undo" type="button" disabled>되돌리기</button>
+      <span class="small mute" id="extractNote"></span>
+    </div>
+  </div>
+  <div class="card">
+    <strong>불용어 <span class="badge" id="stopCount"></span></strong>
+    <p class="small mute">입력한 문서에서 불용어로 빠진 단어예요(괄호 안은 빠진 횟수). 분석에 다시 넣고 싶은 단어는 누르세요.</p>
+    <div class="chips" id="stopChips"></div>
+    <div class="row" style="margin-top:10px"><input type="text" id="stopIn" placeholder="불용어 추가 (쉼표로 여러 개)"><button class="btn sm" id="stopAdd" type="button">불용어로 빼기</button></div>
+  </div>
+  <div id="tokList"></div>
+  <div class="foot"><button class="btn" data-go="1" type="button">← 문서 입력</button><button class="btn pri" data-go="3" type="button">다음: TF →</button></div>
+</section>
+
+<!-- STEP 3 -->
+<section class="step" id="s3">
+  <h2>3. 단어집합과 단어 빈도수(TF)</h2>
+  <div class="formula"><b>TF</b> (Term Frequency) = 특정 문서 안에서 그 단어가 등장한 횟수</div>
+  <div id="tfNote"></div>
+  <p id="uSet" class="vec"></p>
+  <div class="row" style="justify-content:space-between"><h3>TF 표 (빈도수 벡터)</h3><button class="btn sm" data-flip type="button">행·열 바꾸기</button></div>
+  <div class="tbox" id="tfTable"></div>
+  <div class="explain" id="tfExplain">표의 칸을 누르면 계산 과정이 여기에 나와요.</div>
+  <h3>문서별 빈도수 벡터</h3>
+  <div id="tfVecs" class="vec"></div>
+  <div class="foot"><button class="btn" data-go="2" type="button">← 단어 추출</button><button class="btn pri" data-go="4" type="button">다음: DF · IDF →</button></div>
+</section>
+
+<!-- STEP 4 -->
+<section class="step" id="s4">
+  <h2>4. 문서 빈도수(DF)와 역문서 빈도수(IDF)</h2>
+  <div class="formula"><b>DF</b> = 그 단어가 등장하는 문서의 개수 &nbsp;·&nbsp; 상대도수 = DF / N &nbsp;·&nbsp; <b>IDF</b> = <span id="idfFormula">N / DF</span></div>
+  <div class="card soft">
+    <div class="row"><strong>IDF 계산 방식</strong>
+      <div class="seg" id="idfSeg">
+        <label><input type="radio" name="idf" value="ratio" checked>N / DF</label>
+        <label><input type="radio" name="idf" value="log10">log₁₀(N / DF)</label>
+        <label><input type="radio" name="idf" value="ln">ln(N / DF)</label>
+      </div>
+    </div>
+    <div class="row" style="margin-top:6px"><strong>반올림</strong>
+      <select id="digits"><option value="2">소수점 셋째 자리에서 반올림</option><option value="3">소수점 넷째 자리에서 반올림</option><option value="1">소수점 둘째 자리에서 반올림</option></select>
+    </div>
+    <p class="small mute" id="idfNote"></p>
+    <p class="small mute">표에는 반올림한 값을 보여 주지만, TF-IDF와 유사도는 반올림하기 전 값으로 계산해요.</p>
+  </div>
+  <div class="row" style="justify-content:space-between"><h3>DF · IDF 표 <span class="badge" id="nBadge"></span></h3><button class="btn sm" data-flip type="button">행·열 바꾸기</button></div>
+  <div class="tbox" id="idfTable"></div>
+  <div class="explain" id="idfExplain">표의 칸을 누르면 계산 과정이 여기에 나와요.</div>
+  <div id="check4"></div>
+  <div class="foot"><button class="btn" data-go="3" type="button">← TF</button><button class="btn pri" data-go="5" type="button">다음: TF-IDF →</button></div>
+</section>
+
+<!-- STEP 5 -->
+<section class="step" id="s5">
+  <h2>5. TF-IDF와 문서별 핵심어</h2>
+  <div class="formula"><b>TF-IDF</b> = TF × IDF &nbsp;— 한 문서에 자주 나오면서 다른 문서에는 잘 안 나오는 단어일수록 커요.</div>
+  <div class="card soft">
+    <div class="row"><strong>핵심어 기준</strong>
+      <div class="seg" id="keySeg">
+        <label><input type="radio" name="key" value="topk" checked>상위 k개 (동점 포함)</label>
+        <label><input type="radio" name="key" value="max">문서 안 최댓값</label>
+        <label><input type="radio" name="key" value="thr">기준값 이상</label>
+      </div>
+      <label class="small" id="kWrap">k = <input type="number" id="topk" min="1" max="30" value="3" style="width:80px"></label>
+      <label class="small" id="thrWrap" hidden>기준값 <input type="number" id="thr" min="0" step="0.1" value="1" style="width:96px"></label>
+    </div>
+    <p class="small mute">TF-IDF가 크다·작다의 절대 기준은 없어요. 분석 목적에 맞게 기준을 정해 보세요.</p>
+  </div>
+  <div class="row" style="justify-content:space-between"><h3>TF-IDF 표 <span class="small mute">(노란 칸 = 핵심어)</span></h3><button class="btn sm" data-flip type="button">행·열 바꾸기</button></div>
+  <div class="tbox" id="tfidfTable"></div>
+  <div class="explain" id="tfidfExplain">표의 칸을 누르면 계산 과정이 여기에 나와요.</div>
+    <h3>문서별 핵심어와 원문 <span class="small mute">(원문의 노란색 = 표의 노란 칸 단어)</span></h3>
+  <div id="keyList"></div>
+  <div class="foot"><button class="btn" data-go="4" type="button">← DF · IDF</button><button class="btn pri" data-go="6" type="button">다음: 시각화 →</button></div>
+</section>
+
+<!-- STEP 6 -->
+<section class="step" id="s6">
+  <h2>6. 단어 구름과 막대그래프</h2>
+  <p class="mute">단어 구름은 값이 클수록 글자를 크게 그린 그림이에요. 글자 크기는 대략적인 비교용이라, 정확한 값은 아래 막대그래프로 확인하세요. TF 기반과 TF-IDF 기반을 나란히 비교해 보세요.</p>
+  <div class="card soft row">
+    <label class="small">대상 <select id="wcDoc"></select></label>
+    <label class="small">단어 개수 <input type="range" id="wcN" min="5" max="60" value="20" style="vertical-align:middle;width:140px"> <span id="wcNv">20</span>개</label>
+  </div>
+  <div class="grid2">
+    <div><div class="row" style="justify-content:space-between"><h3><span class="sw" style="background:var(--pri)"></span>TF 기반</h3><button class="btn sm" data-png="wcTF" type="button">PNG 저장</button></div><div class="fig"><canvas id="wcTF" aria-label="TF 단어 구름"></canvas></div></div>
+    <div><div class="row" style="justify-content:space-between"><h3><span class="sw" style="background:var(--c2)"></span>TF-IDF 기반</h3><button class="btn sm" data-png="wcTI" type="button">PNG 저장</button></div><div class="fig"><canvas id="wcTI" aria-label="TF-IDF 단어 구름"></canvas></div></div>
+  </div>
+  <div class="grid2">
+    <div><h3><span class="sw" style="background:var(--pri)"></span>TF 상위 10</h3><div class="bars" id="barTF"></div></div>
+    <div><h3><span class="sw" style="background:var(--c2)"></span>TF-IDF 상위 10</h3><div class="bars ti" id="barTI"></div></div>
+  </div>
+  <p class="small mute" id="wcNote"></p>
+  <div class="foot"><button class="btn" data-go="5" type="button">← TF-IDF</button><button class="btn pri" data-go="7" type="button">다음: 유사도 →</button></div>
+</section>
+
+<!-- STEP 7 -->
+<section class="step" id="s7">
+  <h2>7. 문서 간 유사도</h2>
+  <div class="card soft">
+    <div class="row"><strong>유사도</strong>
+      <div class="seg" id="smSeg">
+        <label><input type="radio" name="sm" value="cosine" checked>코사인</label>
+        <label><input type="radio" name="sm" value="euclid">유클리드</label>
+        <label><input type="radio" name="sm" value="jaccard">자카드</label>
+      </div>
+    </div>
+    <div class="row" style="margin-top:6px" id="sbRow"><strong>벡터</strong>
+      <div class="seg" id="sbSeg">
+        <label><input type="radio" name="sb" value="tf">빈도수 벡터 (TF)</label>
+        <label><input type="radio" name="sb" value="tfidf" checked>TF-IDF 벡터</label>
+      </div>
+    </div>
+  </div>
+  <div class="formula" id="simFormula"></div>
+  <h3>유사도 표 <span class="small mute" id="simHint"></span></h3>
+  <div class="tbox" id="simTable"></div>
+  <div class="explain" id="simExplain">표의 칸을 누르면 계산 과정이 여기에 나와요.</div>
+  <h3>두 문서씩 비교: 빈도수 벡터 vs TF-IDF 벡터 <span class="small mute">(비슷한 순)</span></h3>
+  <p class="small mute">같은 두 문서라도 어떤 벡터를 쓰느냐에 따라 유사도가 달라지는지 확인해 보세요.</p>
+  <div class="tbox" id="pairTable"></div>
+  <div class="foot"><button class="btn" data-go="6" type="button">← 시각화</button><button class="btn pri" data-go="8" type="button">다음: 내보내기 →</button></div>
+</section>
+
+<!-- STEP 8 -->
+<section class="step" id="s8">
+  <h2>8. 보고서용 내보내기</h2>
+  <p class="mute">계산한 표를 파일로 저장하고, 분석 요약을 보고서에 활용하세요.</p>
+  <div class="card">
+    <h3 style="margin-top:0">파일로 저장</h3>
+    <div class="row">
+      <button class="btn pri" id="saveXlsx" type="button">엑셀 파일(.xlsx) 저장</button>
+      <button class="btn" data-csv="tf" type="button">TF.csv</button>
+      <button class="btn" data-csv="idf" type="button">DF_IDF.csv</button>
+      <button class="btn" data-csv="tfidf" type="button">TF-IDF.csv</button>
+      <button class="btn" data-csv="sim" type="button">유사도.csv</button>
+    </div>
+    <p class="small mute">엑셀 파일에는 문서·TF·DF/IDF·TF-IDF·유사도 시트가 함께 들어가요.</p>
+  </div>
+  <div class="card">
+    <div class="row" style="justify-content:space-between"><h3 style="margin:0">분석 요약</h3><button class="btn" id="copySummary" type="button">요약 복사</button></div>
+    <pre id="summary" style="white-space:pre-wrap;font:inherit;font-size:15px;margin:10px 0 0"></pre>
+  </div>
+  <div class="foot"><button class="btn" data-go="7" type="button">← 유사도</button><span></span></div>
+</section>
+
+</div></main>
+<footer class="band"><div class="wrap">정밀 분석기: 한국어 형태소 분석기 <a href="https://github.com/bab2min/Kiwi">Kiwi</a> (bab2min, LGPL 라이선스) · 모든 분석은 이 기기 안에서 이루어지며 입력한 글은 어디로도 전송되지 않아요.</div></footer>
+
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle"><div class="panel" id="sheetPanel"></div></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+/* ---------- 데이터 ---------- */
+const EX = {
+  chicken:{label:'치킨집 후기',docs:[
+    ['후기 A','배달도 정말 빨랐고 양은 저한테 살짝 많은 편이었어요. 개인적으로 여기는 프라이드치킨을 추천합니다.'],
+    ['후기 B','배달 빠르고요. 프라이드치킨이 맛있어서 추천합니다.'],
+    ['후기 C','누가 프라이드치킨 먹고 싶다고 할 때마다 추천하는데 양도 많고 맛있습니다.']]},
+  store:{label:'불편한 편의점 한 줄 평',docs:[
+    ['한 줄 평 A','불편한 편의점의 따뜻한 이야기에 감동했습니다.'],
+    ['한 줄 평 B','이런 불편한 편의점이 있다면 찾아가고 싶습니다.'],
+    ['한 줄 평 C','불편한 편의점에서 불편한 일상이 소중해질 수 있었습니다.']]},
+  history:{label:'김유신 평가',docs:[
+    ['평가 A','신라는 삼국을 통일해 전란의 고통에서 삼국의 백성들을 해방시켰다.'],
+    ['평가 B','신라 통일은 당나라에 민족 터전을 잃게 만든, 삼국 통일이 아닌 삼한 통일이다.']]},
+  drama:{label:'드라마 감상',docs:[
+    ['감상 A','그 드라마를 보는 시간은 정말 지루했어요.'],
+    ['감상 B','그 드라마를 보는 시간은 정말 낭비였어요.']]}
+};
+const STOP_DEFAULT='것 수 등 때 중 데 편 점 거 게 뿐 줄 듯 및 또 더 좀 꽤 잘 못 안 그 이 저 제 저희 나 너 우리 저한테 여기 거기 저기 이것 그것 저것 이런 그런 저런 누가 누구 무엇 뭐 어디 언제 왜 정말 진짜 너무 아주 매우 살짝 조금 많이 다시 그냥 바로 이미 아직 모두 다 그리고 그러나 하지만 그런데 그래서 또한 즉 혹은 또는 개인적 하다 되다 있다 없다 같다 싶다 이다 아니다 할 한 하는 위해 대해 통해 때문 경우 정도 이후 이전 각각 저는 나는 않다 대하다 위하다 관하다 의하다 통하다 향하다 두 세 네 첫 얼마 얼마나 한다 된다 했다 됐다 해서 하고 하면 하는 되는 그것은 이것은 때문에'.split(' ');
+const PRED=new Set('많 좋 싫 같 없 있 맛있 맛없 재밌 재미있 재미없 멋있 빠르 느리 크 작 높 낮 길 짧 쉽 어렵 새롭 아름답 귀엽 즐겁 기쁘 슬프 아프 바쁘 예쁘 나쁘 싶 먹 마시 보 가 오 알 살 만들 찾 찾아가 읽 쓰 받 주 놀 듣 걷 배우 가르치 느끼 넓 좁 밝 어둡 덥 춥 따뜻 차갑 적 깊 얕 굳세 단단 늘 줄 잃 얻 열 닫 웃 울 믿 바라 돕 지키 버리 남 넘 막 맞 틀리 다르 모르 부르 고르 오르 흐르 기르 이르 들 울리 어울리 보이 느껴지 만나 떠나 지나 자 일어나 태어나 죽 잡 놓 넣 빼 키우 세우 바꾸 나누 보내 기다리 그리 고맙 반갑 무섭 외롭 괴롭 부럽 어리 젊 늙 착하 쉬 끝나 시작되 잘하 못하 줄이 늘리 높이 낮추 지나치 생기 생각나 달리 나타나 사라지 쌓 씻 입 신 타 치 뛰 날 앉 서 눕 끄 켜 던지 모으 모이 쓰이 이루 이루어지 이끌 가지 갖 나오 들어가 들어오 나가 올리 내리 따르 바라보 살펴보 알아보 빠지 떨어지 내려가 올라가 담 싸우 지우 비우 채우 숨 숨기 힘들 무겁 가볍 뜨겁 차갑 시끄럽 부드럽 더럽 맵 짜 달 쓰 시 아니 그렇 이렇 저렇 어떻 놓치 견디 버티 참 즐기 겪 맡 묻 붙 걸 감 끝내 마치 이기 지 피 피우 밀 당기 잇 짓 낫 붓 젓 굽 눕 돌 돌리 돌아오 돌아가 다니 지내 보이 들리 알리 느껴 깨 깨닫 깨우 바르 흘리 흐르 멈추 머무르 기억나 넘치 부족 생겨나 퍼지 자라 커지 작아지 많아지 적어지 좋아지 나빠지 늘어나 줄어들 높아지 낮아지 달라지 바뀌 변하 망가지 무너지 부서지 터지 열리 닫히 잡히 먹히 팔 사 팔리 찍 그리 부수 고치 만지 꾸미 가꾸 기르 키우 않 놀라 이기 깨닫 묻 싣 견주 지니 믿 바치 갚 넘기 건너 닮 닿 마주치 부딪치 쫓 찾아오 꿈꾸 이어지 이어가 떠오르 이끌어가 나아가 다가가 다가오 물러나 일으키 일어서 쓰러지 무너뜨리 미루 서두르 머물 꺼내 가리키 드러나 드러내 높이 보이 먹이 속이 죽이 녹이 붙이 끓이 숨기 다루 접하 겪 감추 꾸리 헤아리 어우러지 아우르 아끼 베풀 나누'.split(' '));
+const IRR={'빨랐':'빠르','빨라':'빠르','몰랐':'모르','몰라':'모르','달랐':'다르','달라':'다르','불렀':'부르','불러':'부르','골랐':'고르','골라':'고르','올랐':'오르','올라':'오르','컸':'크','커':'크','썼':'쓰','써':'쓰','왔':'오','와':'오','봤':'보','봐':'보','갔':'가','줬':'주','줘':'주','배웠':'배우','배워':'배우','쉬웠':'쉽','쉬워':'쉽','어려웠':'어렵','어려워':'어렵','귀여웠':'귀엽','귀여워':'귀엽','즐거웠':'즐겁','즐거워':'즐겁','아름다웠':'아름답','깨달았':'깨닫','깨달아':'깨닫','깨달은':'깨닫','물었':'묻','물어':'묻','실었':'싣','실어':'싣','아름다워':'아름답','고마웠':'고맙','고마워':'고맙','들었':'듣','들어':'듣','걸었':'걷','걸어':'걷','도왔':'돕','도와':'돕','기뻤':'기쁘','기뻐':'기쁘','슬펐':'슬프','슬퍼':'슬프','아팠':'아프','아파':'아프','바빴':'바쁘','바빠':'바쁘','예뻤':'예쁘','예뻐':'예쁘','나빴':'나쁘','나빠':'나쁘','추웠':'춥','추워':'춥','더웠':'덥','더워':'덥','만났':'만나','지났':'지나','떠났':'떠나','느꼈':'느끼','느껴':'느끼','가르쳤':'가르치','가르쳐':'가르치','바뀌었':'바뀌','바꿨':'바꾸','나눴':'나누','보냈':'보내','기다렸':'기다리','지켰':'지키','버렸':'버리','어울렸':'어울리','잃었':'잃','찾았':'찾','먹었':'먹','읽었':'읽','받았':'받','살았':'살','만들었':'만들','많았':'많','좋았':'좋','있었':'있','없었':'없','맛있었':'맛있','재밌었':'재밌','싶었':'싶'};
+const VEND=['으세요','세요','으십시오','십시오','으셨다','셨다','셨어요','으려면','으려고','려면','려고','려는','았습니다','었습니다','였습니다','겠습니다','습니다','었어요','았어요','였어요','어서요','아서요','는데요','네요','어요','아요','고요','지요','죠','었다','았다','였다','는다','는데','지만','으면','으며','으니','어서','아서','니까','도록','다고','다는','다면','어도','아도','기에','게','고','은','는','을','던','기','다','며','면','어','아','서','지'];
+const JOSA=['에서는','에서도','에게서','으로서','으로써','으로는','이라고','이라는','이었어요','이에요','이었다','입니다','이었','이다','였어요','예요','였다','까지도','부터','까지','에서','에게','한테','께서','처럼','보다','마다','이나','이랑','으로','라고','라는','이며','이고','와는','과는','에는','에도','은','는','이','가','을','를','에','의','도','만','로','와','과','랑','나','야'];
+const NEEDS_BAT={'은':1,'이':1,'을':1,'과':1,'으로':1,'이나':1,'이랑':1,'이라고':1,'이라는':1,'이며':1,'이고':1,'과는':1};
+const NO_BAT={'는':1,'가':1,'를':1,'와':1,'랑':1,'나':1,'야':1,'와는':1};
+const PROTECT=new Set('안테나 바나나 코로나 아레나 하나 가나 요가 휴가 대가 분야 시야 불만 비만 미만 자만 오만 기만 충만 포도 인도 보도 기도 적도 진도 신도 과도 학과 외과 내과 치과 소아과 부과 자랑 파랑 노랑 사이다 오페라 드라마 카메라 아이디어 비디오 라디오 스튜디오 시나리오 포트폴리오 도로 경로 통로 진로 미로 항로 수로 선로 과로 서로 새로 별로 주로 따로 홀로 날로 스스로 비로소 실로 대로 의료 자료 재료 원료 연료 무료 유료 요금 사이다 정도 빈도 강도 속도 온도 태도 제도 지도 각도 의도 시도 습도 밀도 농도 고도 한도 용도 회의 정의 주의 의의 합의 토의 논의 동의 강의 예의 거의 협의 결의 하나 바나나 분야 시야 사랑 결과 효과 사과 교과 학과 성과 통과 초과 경과 휴가 평가 국가 작가 물가 대가 가요 놀이 길이 높이 넓이 먹이 깊이 고양이 오이 아이 나이 차이 사이 요리 도시 이야기 시도 영도 정보 무리 지구 기구 도구 친구 연구 요구'.split(' '));
+
+/* ---------- 상태 ---------- */
+const LS='tfidf-lab-v1';
+let S={tv:5,eng:{},ed:{},docs:[],toks:{},src:{},stop:STOP_DEFAULT.slice(),ex:null,set:{pos:{N:true,V:true,A:true,M:true},mode:'auto',hada:true,idf:'ratio',dig:2,orient:'auto',key:'topk',k:3,thr:1,sm:'cosine',sb:'tfidf',wcN:20,wcDoc:'all'},step:1};
+let hist=[];let uid=1;
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function save(){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
+function load(){try{const t=localStorage.getItem(LS);if(!t)return false;const o=JSON.parse(t);if(!o||!Array.isArray(o.docs))return false;S={...S,...o,set:{...S.set,...(o.set||{})}};if(S.set.mode==='preset'){S.set.mode='auto';S.toks={};S.src={}}if(!S.set.hada){S.set.hada=true;S.toks={};S.src={}}if(o.tv!==4){S.toks={};S.src={}}if(o.tv!==5&&S.set.pos)S.set.pos.M=true;S.tv=5;S.eng=S.eng||{};S.ed=S.ed||{};S.set.pos=S.set.pos||{N:true,V:true,A:true,M:false};uid=Math.max(1,...S.docs.map(d=>d.id+1));return S.docs.length>0}catch(e){return false}}
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),m.length>40?4200:2200)}
+
+/* ---------- 형태소(간이) ---------- */
+const isH=c=>c>='가'&&c<='힣';
+const bat=ch=>isH(ch)&&(ch.charCodeAt(0)-0xAC00)%28!==0;
+const batL=ch=>isH(ch)&&(ch.charCodeAt(0)-0xAC00)%28===8;
+function stripJosa(w){
+  let r=strip1(w);
+  for(let k=0;k<2&&r!==w;k++){const n=strip1(r,true);if(n===r)break;r=n}
+  if(r.length>=2&&r.endsWith('들')&&!PROTECT.has(r))r=r.slice(0,-1);
+  return r;
+}
+const INNER=new Set(['에서','에게','에','으로','로','만','과','와','까지','부터','한테','처럼','보다','마다','들']);
+function strip1(w,inner){
+  if(PROTECT.has(w))return w;
+  if(inner&&w.length>2&&w.endsWith('들')&&!PROTECT.has(w))return w.slice(0,-1);
+  for(const j of JOSA){
+    if(inner&&!INNER.has(j))continue;
+    if(w.length>j.length&&w.endsWith(j)){
+      const st=w.slice(0,-j.length),last=st[st.length-1];
+      if(NEEDS_BAT[j]&&!bat(last))continue;
+      if(NO_BAT[j]&&bat(last))continue;
+      if(j==='로'&&bat(last)&&!batL(last))continue;
+      return st;
+    }
+  }
+  return w;
+}
+const ONE_HA=new Set('일 말 잘 못 안 공 강 약 급 편 귀 독 변 원 정 망 흔 연 순 진 묘 험 탁 둔 칭 권 택 접 행 생 발 당 대 위 관 의 통 향 착 엄 친 순 선 악 심 상'.split(' '));
+const HSYL='하해했한할함합', DSYL='되돼됐된될됨됩';
+const ENDS=new Set(['','다','고','는','며','면','니','니까','지','지만','도록','되','여','여서','여도','였','였다','였고','였으며','기','기에','기는','기도','게','게도','던','던데','려고','려면','려는','므로','세요','셨','셨다','시','시는','신','자','데','는데','지요','죠','더라도','서','서요','도','야','요','졌','졌다','져','져서','다고','다는','다면','다며','다가','습니다','어요','으며','으니','고요','네요','니다','시다','수록','지는','지도','니다만','는지','던지','든지','거나','는다','군요','구나','답니다','단다','어야','어서','곤','더니','잖아','지않','지않다','였는데','였지만','는가','편','어','어서','어야','어요','어도','었','었다','었고','었으며','었는데','었지만','었던','지','진','질','지고','지는','지게','지면','지며','지다','져','져서','져요','졌','졌다','졌고','졌는데','졌지만','지기','집니다','집니까','지니','지면서','지면','져야']);
+const JSHORT=['를','을','가','이','는','은','도','에','로','으로','의','만','와','과'];
+const SYL_R={'합':new Set(['니다','니까','시다','니다만']),'함':new Set(['','을','이','은','에','으로','과','도']),'됨':new Set(['','을','이','은','에','으로','도']),'할':new Set(['','수록','때','까','게','래','지','지도'])};
+const PROT_SUF=['재해','피해','손해','방해','공해','침해','최소한','최대한','적합','결합','통합','종합','조합','연합','융합','집합','복합','무한','제한','권한','기한'];
+const rOK=(r,syl)=>{if(SYL_R[syl])return SYL_R[syl].has(r);if(ENDS.has(r))return true;return JSHORT.some(j=>r.length>j.length&&r.endsWith(j)&&ENDS.has(r.slice(0,-j.length)))};
+const COP=['이었습니다','이었어요','이었는데','이었지만','이었으며','이었던','이었고','이었다','이었','였습니다','였어요','였는데','였지만','였으며','였던','였고','였다','입니다','이에요','이어서','이라서','이라고','이라는','이지만','이므로','이었기','이며','이고','이다','이라','이지','이죠','예요','여서','라서','이니까','이니'];
+const jong=ch=>isH(ch)?(ch.charCodeAt(0)-0xAC00)%28:-1;
+const setJong=(ch,j)=>String.fromCharCode(ch.charCodeAt(0)-jong(ch)+j);
+function isPred(a){if(PRED.has(a))return true;const m=a.match(/^(.+?)[아어여](가|오|보|주|내|두|놓|지|버리|나|들|있)$/);return !!(m&&(PRED.has(m[1])||IRR[m[1]]))}
+function predStem(st){// 어간 후보를 사전과 맞춰 봄 (불규칙 포함)
+  if(!st)return null;
+  if(IRR[st])return IRR[st];
+  if(isPred(st))return st;
+  const L=st[st.length-1],H=st.slice(0,-1);
+  if(isH(L)){
+    if(jong(L)===4){const a=H+setJong(L,0);if(isPred(a))return a;const b=H+setJong(L,8);if(isPred(b))return b}// 큰→크, 만든→만들
+    if(jong(L)===8){const a=H+setJong(L,0);if(isPred(a))return a}// 볼→보
+    if(jong(L)===0){const b=H+setJong(L,8);if(isPred(b))return b}// 아(는)→알
+    if(jong(L)===20){const code=L.charCodeAt(0)-0xAC00,cho=Math.floor(code/588),jung=Math.floor(code%588/28);
+      const V={6:[20,6],9:[8],14:[13],10:[11],1:[1],5:[5],0:[0],4:[4]}[jung]||[jung];
+      for(const v of V){const a=H+String.fromCharCode(0xAC00+cho*588+v*28);if(isPred(a))return a}}// 놀랐→놀라, 이겼→이기
+  }
+  return null;
+}
+function haForm(w){// ~하다 / ~되다 동사·형용사 찾기
+  for(let i=w.length-1;i>=0;i--){
+    const c=w[i],isHa=HSYL.includes(c),isDo=DSYL.includes(c);if(!isHa&&!isDo)continue;if(isDo&&i>0&&HSYL.includes(w[i-1]))continue;
+    const r=w.slice(i+1);if(!rOK(r,c))continue;
+    if(i===0)return null;
+    const st=w.slice(0,i);
+    if(st.length<2&&!ONE_HA.has(st))continue;
+    if(PROT_SUF.some(x=>w.slice(0,i+1).endsWith(x)))return null;
+    if(stripJosa(st)!==st&&st.length>2)continue;
+    if(/[아어여]$/.test(st)&&predStem(st.slice(0,-1)))return st+'하다';
+    return st+(isDo?'되다':'하다');
+  }
+  return null;
+}
+function lemma(w){
+  if(!/[가-힣]$/.test(w))return w.toLowerCase();
+  if(PROTECT.has(w))return w;
+  // 하다·되다 단독 (한다, 해서, 된다 …)
+  if(HSYL.includes(w[0])&&ENDS.has(w.slice(1))&&w!=='해'&&w!=='한')return '하다';
+  if(DSYL.includes(w[0])&&ENDS.has(w.slice(1)))return '되다';
+  if(IRR[w.replace(/[어아]$/,'')]&&/[어아]$/.test(w))return IRR[w.replace(/[어아]$/,'')]+'다';
+  // ~스럽다 / ~롭다 / ~답다 (자연스러운, 새로운, 아름다운)
+  let m=w.match(/^(.+?)(스러운|스러워|스러웠|스러울|스러우|스럽)/);if(m)return m[1]+'스럽다';
+  m=w.match(/^(.+?)(로운|로워|로웠|로울|로우|롭)/);if(m&&!/^(.+?)로$/.test(w))return m[1]+'롭다';
+  m=w.match(/^(.{2,}?)(다운|다워|다웠|다울|답게|답고|답다|답습니다)/);if(m)return m[1]+'답다';
+  const h=haForm(w);if(h)return h;
+  // ㅂ니다 (배웁니다, 갑니다)
+  if(/(니다|니까|시다)$/.test(w)){const st=w.slice(0,-2),L=st[st.length-1];if(isH(L)&&jong(L)===17){const p=predStem(st.slice(0,-1)+setJong(L,0));if(p)return p+'다'}}
+  // ㅂ 불규칙 (어려운, 귀여워서 …)
+  for(const e of ['웠습니다','웠어요','웠다','웠고','워서','워요','워도','워','운','울','우면','우니','웠']){
+    if(w.length>e.length&&w.endsWith(e)){const st=w.slice(0,-e.length);const L=st[st.length-1];if(isH(L)&&jong(L)===0){const b=st.slice(0,-1)+setJong(L,17);if(PRED.has(b))return b+'다'}}
+  }
+  // 일반 동사·형용사 어미
+  for(const e of VEND){
+    if(w.length>e.length&&w.endsWith(e)){
+      const st=w.slice(0,-e.length);
+      if(/^[였여]/.test(e)&&PRED.has(st+'이'))return st+'이다';// 보였다→보이다, 줄였다→줄이다
+      let p=predStem(st);if(p)return p+'다';
+      const s2=st.replace(/[었았였겠]$/,'');
+      if(s2!==st){p=predStem(s2);if(p)return p+'다'}
+      const s3=st.replace(/졌$/,'지').replace(/[셨]$/,'시');if(s3!==st){p=predStem(s3);if(p)return p+'다'}
+    }
+  }
+  // 어미가 붙은 한 글자 (큰, 만든, 볼 …)
+  const p=predStem(w);if(p&&p!==w)return p+'다';
+  // 명사 + 이다 (자부심이었습니다, 친구였어요 → 명사)
+  for(const e of COP){if(w.length>e.length&&w.endsWith(e)){const st=w.slice(0,-e.length),L=st[st.length-1];
+    if(/^[였여]/.test(e)&&PRED.has(st+'이'))return st+'이다';if(e[0]==='이'&&!bat(L))continue;if(/^[였예여라]/.test(e)&&bat(L))continue;return stripJosa(st)}}
+  return stripJosa(w);
+}
+const SEP=/[\s,.:;!?/·…~|=+]+/u, SEPC=new RegExp('('+SEP.source+')','u');
+const coreOf=seg=>seg.replace(/[^\p{L}\p{N}]/gu,'');
+function eojeols(t){return t.split(SEP).map(coreOf).filter(Boolean)}
+function segs(t){return t.split(SEPC).filter(x=>x!=='').map(x=>SEP.test(x)&&!coreOf(x)?{sep:x}:{seg:x,core:coreOf(x)})}
+function ruleWords(text,mode){const out=[];
+  for(const o of eojeols(text)){if(/^\p{N}+$/u.test(o))continue;const w=mode==='eojeol'?o:lemma(o);if(w)out.push({w,o})}
+  return out}
+/* 정밀 분석 결과(형태소+품사)를 단어로 묶기 */
+function kiwiWords(text,toks){
+  const sp=[];let off=0;for(const part of text.split(SEPC)){if(part==='')continue;const isSep=SEP.test(part)&&!coreOf(part);if(!isSep)sp.push([off,off+part.length,coreOf(part)]);off+=part.length}
+  const segAt=pos=>{for(let k=0;k<sp.length;k++)if(pos>=sp[k][0]&&pos<sp[k][1])return k;return -1};
+  const T=toks.map(([str,tag,pos,len])=>({str,b:tag.replace(/-.*$/,''),seg:segAt(pos)}));
+  const NOUN=new Set(['NNG','NNP','XR','SL','SH','XPN']),JOIN=new Set(['NNG','NNP','XSN','SL','SH','XR','NR']);
+  const out=[];
+  for(let i=0;i<T.length;){
+    const t=T[i],o=t.seg>=0?sp[t.seg][2]:t.str;
+    if(NOUN.has(t.b)){
+      let w=t.str,j=i+1;
+      while(j<T.length&&T[j].seg===t.seg&&JOIN.has(T[j].b)){if(!(T[j].b==='XSN'&&T[j].str==='들'))w+=T[j].str;j++}
+      if(j<T.length&&T[j].seg===t.seg&&(T[j].b==='XSV'||T[j].b==='XSA')){out.push({w:w+T[j].str+'다',o,p:T[j].b==='XSV'?'V':'A'});i=j+1;continue}
+      if(t.b!=='XPN'||w!==t.str)out.push({w,o,p:'N'});i=j;continue}
+    if(t.b==='VV'||t.b==='VA'){out.push({w:t.str+'다',o,p:t.b==='VV'?'V':'A'});i++;continue}
+    if(t.b==='VCN'){out.push({w:'아니다',o,p:'A'});i++;continue}
+    if(t.b==='VX'&&t.str==='않'){out.push({w:'않다',o,p:'V'});i++;continue}
+    if(t.b==='MAG'){out.push({w:t.str,o,p:'M'});i++;continue}
+    i++}
+  return out}
+function extractFull(text,mode){
+  const stop=new Set(S.stop),toks=[],rm=[];
+  const useK=mode==='auto'&&KS==='ready'&&KA.has(text);
+  let cand=useK?kiwiWords(text,KA.get(text)):ruleWords(text,mode);
+  const px=[];if(useK)cand=cand.filter(t=>S.set.pos[t.p]||(px.push(t),false));
+  for(const t of cand){if(stop.has(t.w)||stop.has(t.o))rm.push(t);else toks.push({w:t.w,o:t.o})}
+  return{toks,rm,px,kiwi:useK}}
+const POSN={N:'명사',V:'동사',A:'형용사',M:'부사'};
+function whyMap(d,t){const r=extractFull(d.text,S.set.mode),m=new Map();
+  r.px.forEach(x=>{if(!m.has(x.o))m.set(x.o,`‘${x.w}’(${POSN[x.p]})는 ‘추출할 품사’에서 ${POSN[x.p]}를 꺼 두어서 빠졌어요. ${POSN[x.p]}를 체크하면 들어가요.`)});
+  r.rm.forEach(x=>{if(!m.has(x.o))m.set(x.o,`‘${x.w}’는 불용어라서 빠졌어요. 위 불용어 목록에서 누르면 다시 들어가요.`)});
+  const have=new Set(t.map(x=>x.o));r.toks.forEach(x=>{if(!have.has(x.o)&&!m.has(x.o))m.set(x.o,`‘${x.w}’는 직접 지운 단어예요. ‘+ 단어’로 다시 넣을 수 있어요.`)});
+  return m}
+function extract(text,mode){return extractFull(text,mode).toks}
+function ext(d){const r=extractFull(d.text,S.set.mode);S.toks[d.id]=r.toks;S.src[d.id]=d.text;S.eng[d.id]=r.kiwi?'kiwi':'rule';S.ed[d.id]=false}
+
+/* ---------- 정밀 분석기 불러오기 ---------- */
+const KA=new Map();let KW=null,KS='off',KP=0,KPh='',KErr='',kReq=0;const kWait=new Map();
+function kStart(){
+  if(KW)return;
+  try{KW=new Worker(new URL('kiwi-worker.js',location.href),{type:'module'})}catch(e){KS='failed';KErr=String(e);kStatus();return}
+  KS='loading';KP=0;kStatus();
+  KW.onmessage=e=>{const m=e.data;
+    if(m.type==='progress'){KP=m.loaded/m.total;KPh=m.phase||'';kStatus()}
+    else if(m.type==='ready'){KS='ready';kStatus();kSync()}
+    else if(m.type==='error'){kFail(m.message)}
+    else if(m.type==='result'){const f=kWait.get(m.id);kWait.delete(m.id);f&&f(m)}};
+  KW.onerror=e=>{e.preventDefault&&e.preventDefault();kFail(e.message||'')};
+  KW.postMessage({type:'init'});
+}
+function kFail(msg){KS='failed';KErr=msg||'';try{KW&&KW.terminate()}catch(_){}KW=null;kStatus()}
+function kSync(){if(KS!=='ready'||!KW)return;const texts=[...new Set(S.docs.map(d=>d.text))].filter(t=>t&&!KA.has(t));
+  if(!texts.length){kUpgrade();return}
+  const id=++kReq;kWait.set(id,m=>{if(m.out)texts.forEach((t,i)=>KA.set(t,m.out[i]));kUpgrade()});KW.postMessage({type:'analyze',id,texts})}
+let kT=0;const kSyncSoon=()=>{clearTimeout(kT);kT=setTimeout(kSync,700)};
+function kUpgrade(){if(S.set.mode!=='auto'){kStatus();return}let ch=false;
+  S.docs.forEach(d=>{if(S.toks[d.id]&&S.eng[d.id]!=='kiwi'&&!S.ed[d.id]&&S.src[d.id]===d.text&&KA.has(d.text)){ext(d);ch=true}});
+  if(ch){save();if(S.step>=2)render(S.step)}else if(S.step===2)renderToks()}
+function kStatus(){const el=$('#kStat');if(!el)return;el.className='kstat '+KS;
+  const pct=Math.round(KP*100),mb=Math.round(KP*34);
+  el.innerHTML=KS==='ready'?`<span class="dot"></span><span><strong>정밀 분석기 준비 완료</strong> · 형태소 분석으로 단어를 뽑고 있어요.</span>`
+   :KS==='loading'?(KPh==='build'?`<span class="dot"></span><span><strong>정밀 분석기 준비 중…</strong> 거의 다 됐어요.</span>`:`<span class="dot"></span><span><strong>정밀 분석기 내려받는 중 ${pct}%</strong> <span class="mute">(약 ${mb}/34MB · 처음 한 번만)</span></span><span class="bar2"><i style="width:${pct}%"></i></span><span class="small mute" style="flex-basis:100%">그동안은 간이 규칙으로 단어를 뽑아요. 준비되면 자동으로 다시 뽑아요.</span>`)
+   :KS==='failed'?`<span class="dot"></span><span><strong>정밀 분석기를 불러오지 못했어요.</strong> 간이 규칙으로 단어를 뽑고 있어요.</span><button class="btn sm" id="kRetry" type="button">다시 시도</button>`
+   :`<span class="dot"></span><span>간이 규칙으로 단어를 뽑고 있어요.</span>`;
+  const r=$('#kRetry');if(r)r.onclick=()=>kStart();
+  const on=KS==='ready'&&S.set.mode==='auto';
+  $$('#posRow label').forEach(l=>l.classList.toggle('dis',!on));
+  $$('#posRow input').forEach(i=>{i.checked=!!S.set.pos[i.dataset.pos];i.disabled=!on});
+  $('#posNote').textContent=on?'':S.set.mode==='eojeol'?'(어절 그대로에서는 쓰지 않아요)':'(정밀 분석기가 준비되면 고를 수 있어요)';
+}
+$('#posRow').addEventListener('change',e=>{const i=e.target.closest('[data-pos]');if(!i)return;S.set.pos[i.dataset.pos]=i.checked;
+  if(!Object.values(S.set.pos).some(Boolean)){S.set.pos[i.dataset.pos]=true;i.checked=true;toast('품사를 하나 이상 골라 주세요');return}
+  save();reExtract()});
+
+/* ---------- 계산 ---------- */
+let C=null;
+function compute(){
+  const docs=S.docs.filter(d=>(S.toks[d.id]||[]).length);
+  const N=docs.length,cnt=new Map(),first=new Map();let k=0;
+  docs.forEach(d=>S.toks[d.id].forEach(t=>{cnt.set(t.w,(cnt.get(t.w)||0)+1);if(!first.has(t.w))first.set(t.w,k++)}));
+  const U=[...cnt.keys()].sort((a,b)=>cnt.get(b)-cnt.get(a)||first.get(a)-first.get(b));
+  const ix=new Map(U.map((w,i)=>[w,i]));
+  const tf=docs.map(d=>{const v=new Array(U.length).fill(0);S.toks[d.id].forEach(t=>v[ix.get(t.w)]++);return v});
+  const df=U.map((_,j)=>tf.reduce((s,v)=>s+(v[j]>0?1:0),0));
+  const m=S.set.idf;
+  const idf=df.map(x=>x?(m==='ratio'?N/x:m==='log10'?Math.log10(N/x):Math.log(N/x)):0);
+  const ti=tf.map(v=>v.map((x,j)=>x*idf[j]));
+  const sp=M=>M.map(v=>{const m=new Map();v.forEach((x,j)=>{if(x)m.set(j,x)});let n2=0;m.forEach(x=>n2+=x*x);return{m,n2}});
+  C={docs,N,U,tf,df,idf,ti,total:U.map(w=>cnt.get(w)),sTF:sp(tf),sTI:sp(ti)};
+  return C;
+}
+const rnd=(x,d)=>{if(Math.abs(x)<1e-9)return 0;const v=Number(Math.round(Number(Number(x).toPrecision(14)+'e'+d))+'e-'+d);return Object.is(v,-0)?0:v};
+const fx=x=>isFinite(x)?String(rnd(x,S.set.dig)):'-';
+const fx4=x=>isFinite(x)?String(rnd(x,Math.max(4,S.set.dig+2))):'-';
+function keyIdx(v){
+  const pos=v.map((x,j)=>[x,j]).filter(a=>a[0]>1e-12).sort((a,b)=>b[0]-a[0]);
+  if(!pos.length)return new Set();
+  const r=x=>Math.round(x*1e9)/1e9;
+  if(S.set.key==='max')return new Set(pos.filter(a=>r(a[0])===r(pos[0][0])).map(a=>a[1]));
+  if(S.set.key==='thr')return new Set(pos.filter(a=>a[0]>=S.set.thr-1e-12).map(a=>a[1]));
+  const kth=pos[Math.min(S.set.k,pos.length)-1][0];
+  return new Set(pos.filter(a=>r(a[0])>=r(kth)).map(a=>a[1]));
+}
+const dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0),nrm=a=>Math.sqrt(dot(a,a));
+function sim(i,j,metric,basis){
+  const L=basis==='tf'?C.sTF:C.sTI;
+  if(metric==='jaccard'){const a=C.sTF[i].m,b=C.sTF[j].m;let inter=0;const[x,y]=a.size<b.size?[a,b]:[b,a];x.forEach((_,k)=>{if(y.has(k))inter++});const uni=a.size+b.size-inter;return uni?inter/uni:NaN}
+  const A=L[i],B=L[j];let d=0;const[x,y]=A.m.size<B.m.size?[A.m,B.m]:[B.m,A.m];x.forEach((v,k)=>{const w=y.get(k);if(w)d+=v*w});
+  if(metric==='cosine'){const q=Math.sqrt(A.n2*B.n2);return q?d/q:NaN}
+  return Math.sqrt(Math.max(0,A.n2+B.n2-2*d));
+}
+const idfLabel=()=>({ratio:'N / DF',log10:'log₁₀(N / DF)',ln:'ln(N / DF)'}[S.set.idf]);
+const orientDocRows=()=>S.set.orient==='docRows'||(S.set.orient==='auto'&&C.U.length<=10);
+
+/* ---------- 네비게이션 ---------- */
+const STEPS=['문서 입력','단어 추출','TF','DF·IDF','TF-IDF','시각화','유사도','내보내기'];
+$('#nav').innerHTML=STEPS.map((s,i)=>`<a href="#step-${i+1}" data-s="${i+1}"><span>${i+1}</span>${s}</a>`).join('');
+function go(n){
+  n=Math.max(1,Math.min(8,n|0));
+  if(n>=3&&!S.docs.length){toast('먼저 문서를 넣어 주세요');n=1}
+  if(n>=2)ensureTokens();
+  if(n>=3&&!S.docs.some(d=>(S.toks[d.id]||[]).length)){toast('추출된 단어가 없어요');n=Math.min(n,2)}
+  S.step=n;save();
+  $$('section.step').forEach(s=>s.classList.toggle('on',s.id==='s'+n));
+  $$('#nav a').forEach(a=>a.setAttribute('aria-current',+a.dataset.s===n?'page':'false'));
+  const a=$(`#nav a[data-s="${n}"]`);a&&a.scrollIntoView({block:'nearest',inline:'center'});
+  if(location.hash!=='#step-'+n)history.replaceState(null,'','#step-'+n);
+  render(n);window.scrollTo({top:0});
+}
+window.addEventListener('hashchange',()=>{const m=location.hash.match(/step-(\d)/);if(m)go(+m[1])});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)go(+b.dataset.go);const f=e.target.closest('[data-flip]');if(f){S.set.orient=orientDocRows()?'wordRows':'docRows';save();render(S.step)}});
+function render(n){
+  if(n===1)renderDocs();
+  if(n===2)renderToks();
+  if(n>=3){compute();({3:rTF,4:rIDF,5:rTI,6:rViz,7:rSim,8:rExp})[n]()}
+  syncSeg();
+}
+function syncSeg(){$$('.seg label').forEach(l=>{const i=l.querySelector('input');l.classList.toggle('on',!!(i&&i.checked))})}
+document.addEventListener('change',e=>{if(e.target.closest('.seg'))setTimeout(syncSeg,0)});
+document.addEventListener('focusin',e=>{const l=e.target.closest('.seg label');if(l&&e.target.matches(':focus-visible'))l.classList.add('kf')});
+document.addEventListener('focusout',e=>{const l=e.target.closest('.seg label');if(l)l.classList.remove('kf')});
+const alpha=(rgb,a)=>{const m=rgb.match(/[\d.]+/g)||[0,0,0];return `rgba(${m[0]},${m[1]},${m[2]},${a})`};
+
+/* ---------- 1. 문서 ---------- */
+$('#exBtns').innerHTML=Object.entries(EX).map(([k,v])=>`<button class="btn${k==='chicken'?' pri':''}" data-ex="${k}" type="button">${esc(v.label)}</button>`).join('');
+$('#exBtns').addEventListener('click',e=>{const b=e.target.closest('[data-ex]');if(!b)return;
+  const go2=()=>loadExample(b.dataset.ex);
+  if(S.docs.length)ask('예시 문구를 불러오면 지금 문서 목록이 바뀌어요. 계속할까요?','불러오기',go2);else go2()});
+function loadExample(k){setTimeout(kSync,0);
+  const ex=EX[k];pushHist();
+  S.docs=ex.docs.map(([n,t])=>({id:uid++,name:n,text:t}));S.toks={};S.src={};S.ex=k;
+  save();renderDocs();toast(`예시 “${ex.label}”을 불러왔어요`);
+}
+function splitText(t,mode,named){
+  t=t.replace(/\r/g,'').trim();if(!t)return[];
+  if(mode==='auto')mode=/\n\s*\n/.test(t)?'blank':'line';
+  let parts=mode==='blank'?t.split(/\n\s*\n+/):mode==='sent'?(t.match(/[^.!?。\n]+[.!?。]*/g)||[]):t.split(/\n+/);
+  parts=parts.map(s=>s.trim()).filter(Boolean);
+  return parts.map((p,i)=>{let name='',text=p;
+    if(named){const m=p.match(/^([^:\n：]{1,15})\s*[:：]\s*([\s\S]+)$/);if(m){name=m[1].trim();text=m[2].trim()}}
+    return{name:name||'문서 '+(S.docs.length+i+1),text}});
+}
+function updPreview(){const n=splitText($('#paste').value,document.querySelector('input[name=split]:checked').value,false).length;$('#splitPreview').textContent=`문서 ${n}개로 나뉘어요.`}
+$('#paste').addEventListener('input',updPreview);$('#splitSeg').addEventListener('change',updPreview);
+function addDocs(list,replace){setTimeout(kSync,0);
+  if(!list.length){toast('나눌 문서가 없어요');return}
+  pushHist();
+  if(replace){S.docs=[];S.toks={};S.src={}}
+  S.ex=null;
+  const base=S.docs.length;
+  list.forEach((d,i)=>S.docs.push({id:uid++,name:d.name&&!/^문서 \d+$/.test(d.name)?d.name:'문서 '+(base+i+1),text:d.text}));
+  save();renderDocs();toast(`문서 ${list.length}개를 ${replace?'넣었어요':'추가했어요'}`);
+}
+$('#pasteReplace').onclick=()=>{const l=splitText($('#paste').value,document.querySelector('input[name=split]:checked').value,false);
+  if(S.docs.length&&l.length)ask('지금 문서 목록을 지우고 붙여넣은 문서로 바꿀까요?','바꾸기',()=>{addDocs(l,true);$('#paste').value='';updPreview()});else{addDocs(l,true);if(l.length){$('#paste').value='';updPreview()}}};
+$('#pasteAdd').onclick=()=>{const l=splitText($('#paste').value,document.querySelector('input[name=split]:checked').value,false);addDocs(l,false);if(l.length){$('#paste').value='';updPreview()}};
+$('#addDoc').onclick=()=>{pushHist();S.docs.push({id:uid++,name:'문서 '+(S.docs.length+1),text:''});S.ex=null;save();renderDocs();const ts=$$('#docList textarea');ts[ts.length-1]?.focus()};
+$('#clearDocs').onclick=()=>{if(S.docs.length)ask('문서를 모두 지울까요?','모두 지우기',()=>{pushHist();S.docs=[];S.toks={};S.src={};S.ex=null;save();renderDocs()})};
+function renderDocs(){
+  $('#docCount').textContent=S.docs.length+'개';
+  $('#docList').innerHTML=S.docs.length?S.docs.map((d,i)=>`<div class="doc" data-id="${d.id}"><div class="head"><input type="text" value="${esc(d.name)}" aria-label="문서 이름" data-f="name"><span class="badge">${eojeols(d.text).length}어절</span><button class="btn sm ghost" data-del type="button" aria-label="${esc(d.name)} 지우기">지우기</button></div><textarea data-f="text" aria-label="${esc(d.name)} 본문">${esc(d.text)}</textarea></div>`).join(''):'<p class="card soft mute">아직 문서가 없어요. 예시 문구를 불러오거나, 붙여넣기·파일로 문서를 넣어 보세요.</p>';
+}
+$('#docList').addEventListener('input',e=>{kSyncSoon();const c=e.target.closest('.doc');if(!c)return;const d=S.docs.find(x=>x.id==c.dataset.id);d[e.target.dataset.f]=e.target.value;if(e.target.dataset.f==='text'){c.querySelector('.badge').textContent=eojeols(d.text).length+'어절';if(S.ex){S.ex=null}}save()});
+$('#docList').addEventListener('click',e=>{if(!e.target.closest('[data-del]'))return;const id=+e.target.closest('.doc').dataset.id;pushHist();S.docs=S.docs.filter(d=>d.id!==id);delete S.toks[id];S.ex=null;save();renderDocs()});
+
+/* 파일 */
+let IMP=null;
+function loadXLSX(){if(window.XLSX)return Promise.resolve(window.XLSX);
+  const add=src=>new Promise((res,rej)=>{const sc=document.createElement('script');sc.src=src;sc.onload=()=>window.XLSX?res(window.XLSX):rej();sc.onerror=()=>{sc.remove();rej()};document.head.appendChild(sc)});
+  return add('xlsx.full.min.js').catch(()=>add('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'))}
+function decode(buf){try{return new TextDecoder('utf-8',{fatal:true}).decode(buf).replace(/^﻿/,'')}catch(e){try{return new TextDecoder('euc-kr').decode(buf)}catch(e2){return new TextDecoder().decode(buf)}}}
+function parseCSV(t){const rows=[];let r=[],f='',q=false;for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}else if(c==='"')q=true;else if(c===','){r.push(f);f=''}else if(c==='\n'){r.push(f);rows.push(r);r=[];f=''}else if(c!=='\r')f+=c}if(f||r.length){r.push(f);rows.push(r)}return rows.filter(x=>x.some(v=>String(v).trim()))}
+async function handleFiles(files){
+  files=[...files];if(!files.length)return;
+  const txt=files.filter(f=>/\.txt$/i.test(f.name)),tab=files.filter(f=>/\.(xlsx|xls|csv)$/i.test(f.name));
+  if(txt.length){const l=[];for(const f of txt){l.push({name:f.name.replace(/\.txt$/i,''),text:decode(await f.arrayBuffer()).trim()})}addDocs(l.filter(d=>d.text),!S.docs.length)}
+  if(tab.length){const f=tab[0];try{
+    let sheets;
+    if(/\.csv$/i.test(f.name))sheets={[f.name]:parseCSV(decode(await f.arrayBuffer()))};
+    else{const X=await loadXLSX();const wb=X.read(await f.arrayBuffer(),{type:'array'});sheets={};wb.SheetNames.forEach(n=>sheets[n]=X.utils.sheet_to_json(wb.Sheets[n],{header:1,defval:'',raw:false}).filter(r=>r.some(v=>String(v).trim())))}
+    IMP={file:f.name,sheets};openImport();
+  }catch(e){toast('파일을 읽지 못했어요. CSV로 저장해서 다시 올려 보세요.')}}
+  $('#file').value='';
+}
+$('#file').addEventListener('change',e=>handleFiles(e.target.files));
+const dz=$('#drop');['dragover','dragenter'].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.add('over')}));['dragleave','drop'].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.remove('over')}));dz.addEventListener('drop',e=>handleFiles(e.dataTransfer.files));
+function openImport(){
+  $('#importBox').hidden=false;const names=Object.keys(IMP.sheets);
+  $('#impSheet').innerHTML=names.map(n=>`<option>${esc(n)}</option>`).join('');$('#impSheet').parentElement.hidden=names.length<2;
+  fillCols();
+}
+function curRows(){return IMP.sheets[$('#impSheet').value]||[]}
+function fillCols(){
+  const rows=curRows(),hd=$('#impHeader').checked,w=Math.max(0,...rows.map(r=>r.length));
+  const lab=j=>hd&&rows[0]&&String(rows[0][j]).trim()?String(rows[0][j]):String.fromCharCode(65+j)+'열';
+  const body=rows.slice(hd?1:0);
+  let best=0,bl=-1;for(let j=0;j<w;j++){const L=body.reduce((s,r)=>s+String(r[j]??'').length,0);if(L>bl){bl=L;best=j}}
+  $('#impText').innerHTML=Array.from({length:w},(_,j)=>`<option value="${j}"${j===best?' selected':''}>${esc(lab(j))}</option>`).join('');
+  $('#impName').innerHTML='<option value="-1">없음 (문서 1, 2…)</option>'+Array.from({length:w},(_,j)=>`<option value="${j}">${esc(lab(j))}</option>`).join('');
+  prevImp();
+}
+function prevImp(){
+  const rows=curRows(),hd=$('#impHeader').checked,tj=+$('#impText').value,nj=+$('#impName').value;
+  const body=rows.slice(hd?1:0);
+  $('#importInfo').textContent=`${IMP.file} · ${body.length}행`;
+  $('#impPrev').innerHTML='<thead><tr><th>이름</th><th>본문</th></tr></thead><tbody>'+body.slice(0,5).map((r,i)=>`<tr><th>${esc(nj>=0?r[nj]:'문서 '+(i+1))}</th><td style="text-align:left;white-space:normal">${esc(String(r[tj]??'').slice(0,80))}</td></tr>`).join('')+'</tbody>';
+}
+['#impSheet','#impHeader'].forEach(s=>$(s).addEventListener('change',fillCols));['#impText','#impName'].forEach(s=>$(s).addEventListener('change',prevImp));
+function impList(){const rows=curRows().slice($('#impHeader').checked?1:0),tj=+$('#impText').value,nj=+$('#impName').value;
+  let l=rows.map(r=>({name:nj>=0?String(r[nj]??'').trim():'',text:String(r[tj]??'').trim()})).filter(d=>d.text);
+  if($('#impGroup').checked&&nj>=0){const m=new Map();l.forEach(d=>{const k=d.name||'(이름 없음)';m.set(k,(m.has(k)?m.get(k)+'\n':'')+d.text)});l=[...m].map(([name,text])=>({name,text}))}
+  return l}
+$('#impReplace').onclick=()=>{addDocs(impList(),true);$('#importBox').hidden=true};
+$('#impAdd').onclick=()=>{addDocs(impList(),false);$('#importBox').hidden=true};
+$('#impCancel').onclick=()=>{$('#importBox').hidden=true;IMP=null};
+
+/* ---------- 2. 단어 ---------- */
+function pushHist(){hist.push(JSON.stringify({docs:S.docs,toks:S.toks,src:S.src,stop:S.stop,ex:S.ex,mode:S.set.mode,eng:S.eng,ed:S.ed}));if(hist.length>40)hist.shift();$('#undo').disabled=false}
+$('#undo').onclick=()=>{const h=hist.pop();if(!h)return;const o=JSON.parse(h);Object.assign(S,{docs:o.docs,toks:o.toks,src:o.src,stop:o.stop,ex:o.ex,eng:o.eng||{},ed:o.ed||{}});S.set.mode=o.mode;$('#undo').disabled=!hist.length;save();render(S.step);toast('되돌렸어요')};
+function ensureTokens(){let ch=false;S.docs.forEach(d=>{if(!S.toks[d.id]){ext(d);ch=true}});kSync();if(ch)save()}
+function reExtract(){pushHist();S.docs.forEach(ext);save();renderToks();kSync()}
+$('#extract').onclick=reExtract;
+$('#modeSeg').addEventListener('change',e=>{S.set.mode=e.target.value;reExtract()});
+function origSpans(d,t){
+  const W=whyMap(d,t),used=new Set();t.forEach(x=>x.o&&x.o.split(' ').forEach(o=>used.add(o)));
+  const bareW=new Set(t.filter(x=>!x.o).map(x=>x.w));
+  return segs(d.text).map(x=>{if(x.sep!==undefined||!x.core)return esc(x.sep??x.seg);const seg=x.seg,core=x.core;
+    const ok=used.has(core)||bareW.has(core)||(bareW.size&&bareW.has(lemma(core)));
+    const why=ok?'':(W.get(core)||'조사·대명사(나, 내, 우리)·의존명사(것, 수, 번)·접속어(그리고, 혹은)·관형사(한, 그, 이)·숫자처럼 단어로 세지 않는 말이에요.');
+    return `<span class="ej${ok?'':' gone'}" data-c="${esc(core)}"${ok?'':` title="${esc(why)}" data-why="${esc(why)}"`}>${esc(seg)}</span>`}).join('');
+}
+function hlClear(){$$('#tokList .on').forEach(x=>x.classList.remove('on'))}
+function hlChip(ch){hlClear();const doc=ch.closest('.doc');ch.classList.add('on');
+  const parts=(ch.dataset.o||'').split(' ').filter(Boolean),w=ch.dataset.w;
+  doc.querySelectorAll('.ej').forEach(sp=>{const c=sp.dataset.c;if(parts.length?parts.includes(c):(c===w||lemma(c)===w))sp.classList.add('on')})}
+function hlSpan(sp){hlClear();const doc=sp.closest('.doc'),c=sp.dataset.c;let any=false;
+  doc.querySelectorAll('.chip[data-i]').forEach(ch=>{const parts=(ch.dataset.o||'').split(' ');if(parts.includes(c)||(!ch.dataset.o&&(ch.dataset.w===c||lemma(c)===ch.dataset.w))){ch.classList.add('on');any=true}});
+  if(any)doc.querySelectorAll('.ej').forEach(x=>{if(x.dataset.c===c)x.classList.add('on')})}
+$('#tokList').addEventListener('pointerover',e=>{const ch=e.target.closest('.chip[data-i]');if(ch){hlChip(ch);return}const sp=e.target.closest('.ej');if(sp){hlSpan(sp);return}});
+$('#tokList').addEventListener('pointerout',e=>{if(e.target.closest('.chip[data-i],.ej')&&!e.relatedTarget?.closest?.('.chip[data-i],.ej'))hlClear()});
+$('#tokList').addEventListener('focusin',e=>{const ch=e.target.closest('.chip[data-i]');if(ch)hlChip(ch)});
+$('#tokList').addEventListener('focusout',hlClear);
+function renderToks(){
+  $$('#modeSeg input').forEach(i=>i.checked=i.value===S.set.mode);kStatus();
+  const rm=removedStops();
+  $('#stopCount').textContent=rm.length+'개';
+  $('#stopChips').innerHTML=rm.length?rm.map(([w,c])=>`<button class="chip stop" data-stop="${esc(w)}" type="button" aria-label="${esc(w)} 다시 넣기">${esc(w)} <span class="mute">(${c})</span></button>`).join(''):'<span class="small mute">빠진 불용어가 없어요.</span>';
+  $('#tokList').innerHTML=S.docs.map(d=>{const t=S.toks[d.id]||[];const stale=S.src[d.id]!==undefined&&S.src[d.id]!==d.text;
+    return `<div class="doc" data-id="${d.id}"><div class="head"><strong style="flex:1">${esc(d.name)}</strong><span class="badge">단어 ${t.length}개</span>${stale?`<button class="btn sm" data-reone type="button">본문이 바뀜 · 다시 추출</button>`:(KS==='ready'&&S.set.mode==='auto'&&S.eng[d.id]!=='kiwi'&&t.length?`<button class="btn sm" data-reone type="button">정밀 분석으로 다시 추출</button>`:'')}</div><p class="orig">${origSpans(d,t)}</p><div class="chips">${t.map((x,i)=>`<button class="chip" data-i="${i}" data-o="${esc(x.o||'')}" data-w="${esc(x.w)}" type="button">${esc(x.w)}</button>`).join('')}<button class="chip add" data-addw type="button">+ 단어</button></div></div>`}).join('')||'<p class="card soft mute">문서가 없어요.</p>';
+}
+$('#tokList').addEventListener('click',e=>{const g=e.target.closest('.ej.gone');if(g){toast(g.dataset.why);return}const c=e.target.closest('.doc');if(!c)return;const id=+c.dataset.id;
+  if(e.target.closest('[data-reone]')){pushHist();const d=S.docs.find(x=>x.id===id);ext(d);save();renderToks();kSync();return}
+  if(e.target.closest('[data-addw]')){editWord(id,-1);return}
+  const ch=e.target.closest('[data-i]');if(ch)editWord(id,+ch.dataset.i)});
+function removedStops(){const st=new Set(S.stop),m=new Map();
+  S.docs.forEach(d=>extractFull(d.text,S.set.mode).rm.forEach(t=>{const k=st.has(t.w)?t.w:t.o;m.set(k,(m.get(k)||0)+1)}));
+  return[...m].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]))}
+$('#stopChips').addEventListener('click',e=>{const b=e.target.closest('[data-stop]');if(!b)return;const x=b.dataset.stop;pushHist();S.stop=S.stop.filter(w=>w!==x);
+  let n=0;S.docs.forEach(d=>{if(!S.toks[d.id])return;const add=extract(d.text,S.set.mode).filter(t=>t.w===x||t.o===x);const have=S.toks[d.id].filter(t=>t.w===(add[0]&&add[0].w)).length;add.slice(have).forEach(t=>{S.toks[d.id].push(t);n++})});
+  save();renderToks();toast(`‘${x}’를 분석에 다시 넣었어요 (${n}개)`)});
+$('#stopAdd').onclick=()=>{const ws=$('#stopIn').value.split(/[,\s]+/).map(s=>s.trim()).filter(Boolean);if(!ws.length)return;pushHist();ws.forEach(w=>{if(!S.stop.includes(w))S.stop.push(w)});
+  S.docs.forEach(d=>{if(S.toks[d.id])S.toks[d.id]=S.toks[d.id].filter(t=>!ws.includes(t.w))});$('#stopIn').value='';save();renderToks();toast('불용어를 추가하고 문서에서 뺐어요')};
+
+/* 시트(팝업) */
+function openSheet(html){$('#sheetPanel').innerHTML=html;$('#sheet').classList.add('on');setTimeout(()=>($('#sheetPanel input')||$('#sheetPanel .btn'))?.focus(),30)}
+function closeSheet(){$('#sheet').classList.remove('on')}
+$('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet'||e.target.closest('[data-close]'))closeSheet()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
+function ask(msg,okText,fn){openSheet(`<h3 id="sheetTitle" style="margin-top:0">${esc(msg)}</h3><div class="acts"><button class="btn pri" id="askOk" type="button">${esc(okText)}</button><button class="btn" data-close type="button">취소</button></div>`);$('#askOk').onclick=()=>{closeSheet();fn()}}
+function editWord(id,i){
+  const d=S.docs.find(x=>x.id===id),t=S.toks[id],cur=i>=0?t[i]:null,next=i>=0?t[i+1]:null;
+  openSheet(`<h3 id="sheetTitle" style="margin-top:0">${cur?`‘${esc(cur.w)}’ 고치기`:'단어 추가'} <span class="small mute">· ${esc(d.name)}</span></h3>
+  ${cur&&cur.o?`<p class="small mute">원문 어절: ${esc(cur.o)}</p>`:''}
+  <input type="text" id="wIn" value="${cur?esc(cur.w):''}" style="width:100%" placeholder="단어 (기본형으로)">
+  <div class="acts">
+  ${cur?`<button class="btn pri" data-a="one" type="button">이 문서에서만 바꾸기</button><button class="btn" data-a="all" type="button">모든 문서의 ‘${esc(cur.w)}’ 바꾸기</button>${next?`<button class="btn" data-a="merge" type="button">뒤 단어와 합치기 → ${esc(cur.w+next.w)}</button>`:''}<button class="btn" data-a="del" type="button">이 단어 지우기</button><button class="btn" data-a="stop" type="button">불용어로 등록 (모든 문서에서 빼기)</button>`:`<button class="btn pri" data-a="add" type="button">추가</button>`}
+  <button class="btn ghost" data-close type="button">닫기</button></div>`);
+  const inp=$('#wIn');inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();($('#sheetPanel [data-a=one]')||$('#sheetPanel [data-a=add]')).click()}});
+  $('#sheetPanel').onclick=e=>{const a=e.target.closest('[data-a]')?.dataset.a;if(!a)return;const v=inp.value.trim();
+    pushHist();S.ed[id]=true;
+    if(a==='add'){if(!v)return;v.split(/[,\s]+/).filter(Boolean).forEach(w=>t.push({w,o:null}))}
+    if(a==='one'){if(!v)return;cur.w=v}
+    if(a==='all'){if(!v)return;const old=cur.w;S.docs.forEach(x=>(S.toks[x.id]||[]).forEach(k=>{if(k.w===old)k.w=v}))}
+    if(a==='merge'){cur.w=cur.w+next.w;cur.o=[cur.o,next.o].filter(Boolean).join(' ')||null;t.splice(i+1,1)}
+    if(a==='del')t.splice(i,1);
+    if(a==='stop'){const w=cur.w;if(!S.stop.includes(w))S.stop.push(w);S.docs.forEach(x=>{if(S.toks[x.id])S.toks[x.id]=S.toks[x.id].filter(k=>k.w!==w)})}
+    save();closeSheet();renderToks()};
+}
+
+/* ---------- 표 공통 ---------- */
+function matrix(rowsLab,colsLab,cell,{corner='',sum=null,cls=()=>''}={}){
+  let h=`<table class="t"><thead><tr><th>${esc(corner)}</th>${colsLab.map(c=>`<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>`;
+  rowsLab.forEach((r,i)=>{h+=`<tr><th>${esc(r)}</th>${colsLab.map((_,j)=>{const[v,attr]=cell(i,j);return`<td class="${cls(i,j,v)}" ${attr}>${esc(v)}</td>`}).join('')}</tr>`});
+  if(sum)h+=`<tr class="sum"><th>${esc(sum[0])}</th>${sum[1].map(v=>`<td>${esc(v)}</td>`).join('')}</tr>`;
+  return h+'</tbody></table>';
+}
+const LIMIT=60;
+function wsFor(kind){
+  const all=C.U.map((_,j)=>j);if(S.set.all||C.U.length<=LIMIT)return all;
+  if(kind!=='ti')return all.slice(0,LIMIT);
+  const mx=all.map(j=>Math.max(...C.ti.map(v=>v[j])));
+  return all.sort((a,b)=>mx[b]-mx[a]).slice(0,LIMIT).sort((a,b)=>a-b);
+}
+function limitNote(n){return C.U.length>LIMIT?`<p class="small" style="padding:8px 12px;margin:0;position:sticky;left:0">${S.set.all?`단어 ${C.U.length}개를 모두 보여주고 있어요.`:`단어가 많아서 ${n}개만 보여줘요. 파일로 내보내면 모든 단어가 들어가요.`} <button class="btn ghost sm" data-all type="button">${S.set.all?'일부만 보기':`모두 보기 (${C.U.length}개)`}</button></p>`:''}
+document.addEventListener('click',e=>{if(e.target.closest('[data-all]')){S.set.all=!S.set.all;save();render(S.step)}});
+function docWordTable(el,get,opt={}){
+  const ws=opt.ws||C.U.map((_,j)=>j),dr=orientDocRows(),D=C.docs.map(d=>d.name),W=ws.map(j=>C.U[j]),cls=opt.cls||(()=>'');
+  el.innerHTML=dr?matrix(D,W,(i,k)=>[get(i,ws[k]),`data-d="${i}" data-w="${ws[k]}"`],{corner:opt.corner,sum:opt.sum?[opt.sum[0],ws.map(j=>opt.sum[1][j])]:null,cls:(i,k,v)=>cls(i,ws[k],v)})
+    :matrix(W,D,(k,i)=>[get(i,ws[k]),`data-d="${i}" data-w="${ws[k]}"`],{corner:opt.corner,cls:(k,i,v)=>cls(i,ws[k],v)});
+  if(!dr&&opt.sum){
+    el.querySelector('thead tr').insertAdjacentHTML('beforeend',`<th>${esc(opt.sum[0])}</th>`);
+    el.querySelectorAll('tbody tr').forEach((tr,k)=>tr.insertAdjacentHTML('beforeend',`<td><strong>${esc(opt.sum[1][ws[k]])}</strong></td>`))}
+  el.insertAdjacentHTML('beforeend',limitNote(ws.length));
+}
+function selCell(box,td){box.querySelectorAll('td.sel').forEach(x=>x.classList.remove('sel'));td.classList.add('sel')}
+
+/* ---------- 3. TF ---------- */
+function rTF(){
+  const gone=S.docs.filter(d=>!(S.toks[d.id]||[]).length);
+  $('#uSet').innerHTML=`<strong>전체집합 U</strong> = { ${C.U.slice(0,200).map(esc).join(', ')}${C.U.length>200?', …':''} } &nbsp;<span class="badge">n(U) = ${C.U.length}</span>`;
+  docWordTable($('#tfTable'),(i,j)=>C.tf[i][j],{ws:wsFor('tf'),corner:'TF',sum:['합계',C.total],cls:(i,j,v)=>v===0?'z':''});
+  $('#tfNote').innerHTML=gone.length?`<div class="card check no small">단어가 하나도 없는 문서 ${gone.length}개(${gone.slice(0,5).map(d=>esc(d.name)).join(', ')}${gone.length>5?' …':''})는 문서 수 N에서 빼고 계산했어요.</div>`:'';
+  const VL=40,more=C.U.length>VL;
+  $('#tfVecs').innerHTML=(more?`<p class="small mute">단어가 ${C.U.length}개라 벡터가 ${C.U.length}차원이에요. 앞의 ${VL}개 성분만 보여줘요.</p>`:'')+C.docs.slice(0,100).map((d,i)=>`<p><strong>${esc(d.name)}</strong> = (${C.tf[i].slice(0,VL).join(', ')}${more?', …':''})</p>`).join('');
+  $('#tfExplain').textContent='표의 칸을 누르면 계산 과정이 여기에 나와요.';
+}
+$('#tfTable').addEventListener('click',e=>{const td=e.target.closest('td[data-d]');if(!td)return;selCell($('#tfTable'),td);const i=+td.dataset.d,j=+td.dataset.w,d=C.docs[i],w=C.U[j];
+  const os=S.toks[d.id].filter(t=>t.w===w).map(t=>t.o).filter(Boolean);
+  $('#tfExplain').innerHTML=`<b>${esc(d.name)}</b>에서 단어 <b>‘${esc(w)}’</b>는 ${C.tf[i][j]}번 등장 → TF = <b>${C.tf[i][j]}</b>${os.length?` <span class="mute">(원문: ${os.map(esc).join(', ')})</span>`:''}`});
+
+/* ---------- 4. IDF ---------- */
+function idfNote(){
+  $('#idfFormula').textContent=idfLabel();
+  $('#idfNote').textContent=S.set.idf==='ratio'?'기본 방식이에요. 모든 문서에 나오는 단어는 IDF = 1이 되어, TF-IDF가 TF와 같아요(0이 되지 않아요).'
+    :S.set.idf==='log10'?'상용로그 방식이에요. 모든 문서에 나오는 단어는 log₁₀1 = 0이라 TF-IDF가 0이 돼요. 문서가 많을 때 IDF가 너무 커지는 것을 막아 줘요.'
+    :'자연로그 방식이에요. 여러 프로그래밍 패키지가 쓰는 밑 e를 사용해요. 모든 문서에 나오는 단어는 0이 돼요.';
+}
+function rIDF(){
+  idfNote();$('#nBadge').textContent=`N = ${C.N}`;
+  const rows=['DF','DF / N',`IDF = ${idfLabel()}`];
+  const val=(r,j)=>r===0?C.df[j]:r===1?`${C.df[j]}/${C.N}`:fx(C.idf[j]);
+  const dr=orientDocRows(),ws=wsFor('idf'),W=ws.map(j=>C.U[j]);
+  $('#idfTable').innerHTML=(dr?matrix(rows,W,(r,k)=>[val(r,ws[k]),`data-r="${r}" data-w="${ws[k]}"`],{corner:''}):matrix(W,rows,(k,r)=>[val(r,ws[k]),`data-r="${r}" data-w="${ws[k]}"`],{corner:'단어'}))+limitNote(ws.length);
+  $('#idfExplain').textContent='표의 칸을 누르면 계산 과정이 여기에 나와요.';
+  $('#check4').innerHTML=C.N<2?'<div class="card check no"><strong>문서가 1개뿐이에요.</strong> IDF는 여러 문서를 비교해야 의미가 있어요. 문서를 2개 이상 넣어 주세요.</div>':'';
+}
+function idfText(j){const N=C.N,df=C.df[j],r=`${N}/${df}`,v=C.idf[j],ex=Math.abs(v-rnd(v,S.set.dig))<1e-12;
+  const eq=ex?' = ':' ≈ ';
+  return S.set.idf==='ratio'?`IDF = N / DF = ${r}${eq}<b>${fx(v)}</b>`:S.set.idf==='log10'?`IDF = log₁₀(${r})${eq}<b>${fx(v)}</b>`:`IDF = ln(${r})${eq}<b>${fx(v)}</b>`}
+function idfExact(j){const N=C.N,df=C.df[j],r=N%df===0?String(N/df):`${N}/${df}`;
+  return S.set.idf==='ratio'?r:S.set.idf==='log10'?`log₁₀(${N}/${df})`:`ln(${N}/${df})`}
+$('#idfTable').addEventListener('click',e=>{const td=e.target.closest('td[data-w]');if(!td)return;selCell($('#idfTable'),td);const j=+td.dataset.w,w=C.U[j];
+  const inDocs=C.docs.filter((d,i)=>C.tf[i][j]>0).map(d=>d.name);
+  $('#idfExplain').innerHTML=`<b>‘${esc(w)}’</b>는 ${inDocs.map(esc).join(', ')}에 등장 → DF = <b>${C.df[j]}</b> · 상대도수 = ${C.df[j]}/${C.N} · ${idfText(j)}`});
+
+/* ---------- 5. TF-IDF ---------- */
+function rTI(){
+  $$('#keySeg input').forEach(i=>i.checked=i.value===S.set.key);$('#topk').value=S.set.k;$('#thr').value=S.set.thr;
+  $('#kWrap').hidden=S.set.key!=='topk';$('#thrWrap').hidden=S.set.key!=='thr';
+  const K=C.ti.map(keyIdx);
+  docWordTable($('#tfidfTable'),(i,j)=>fx(C.ti[i][j]),{ws:wsFor('ti'),corner:'TF-IDF',cls:(i,j)=>K[i].has(j)?'hl':C.ti[i][j]===0?'z':''});
+  $('#tfidfExplain').textContent='표의 칸을 누르면 계산 과정이 여기에 나와요.';
+  $('#keyList').innerHTML=C.docs.map((d,i)=>{const ks=[...K[i]].sort((a,b)=>C.ti[i][b]-C.ti[i][a]);const words=new Set(ks.map(j=>C.U[j]));
+    return `<div class="doc"><div class="head"><strong style="flex:1">${esc(d.name)}</strong></div><div class="keys">${ks.length?ks.map(j=>`<span class="key">${esc(C.U[j])}<small>${fx(C.ti[i][j])}</small></span>`).join(''):'<span class="mute small">핵심어가 없어요 (모든 값이 0이거나 기준 미만)</span>'}</div><p style="margin-top:10px">${markText(d,words)}</p></div>`}).join('');
+}
+function markText(d,words){
+  const toks=S.toks[d.id]||[],hit=new Set(),bare=[];
+  toks.forEach(t=>{if(!words.has(t.w))return;if(t.o)t.o.split(' ').forEach(x=>hit.add(x));else bare.push(t.w)});
+  return segs(d.text).map(x=>{if(x.sep!==undefined||!x.core)return esc(x.sep??x.seg);const seg=x.seg,core=x.core;
+    const on=hit.has(core)||bare.some(w=>core===w||(w.length>=2&&lemma(core)===w));return on?`<mark>${esc(seg)}</mark>`:esc(seg)}).join('');
+}
+$('#keySeg').addEventListener('change',e=>{S.set.key=e.target.value;save();rTI()});
+$('#topk').addEventListener('input',e=>{S.set.k=Math.max(1,+e.target.value||1);save();rTI()});
+$('#thr').addEventListener('input',e=>{S.set.thr=+e.target.value||0;save();rTI()});
+$('#tfidfTable').addEventListener('click',e=>{const td=e.target.closest('td[data-d]');if(!td)return;selCell($('#tfidfTable'),td);const i=+td.dataset.d,j=+td.dataset.w;
+  $('#tfidfExplain').innerHTML=`<b>${esc(C.docs[i].name)}</b>, <b>‘${esc(C.U[j])}’</b>: TF = ${C.tf[i][j]}, ${idfText(j).replace(/<\/?b>/g,'')} → TF-IDF = TF × IDF = ${C.tf[i][j]} × ${idfExact(j)}${Math.abs(C.ti[i][j]-rnd(C.ti[i][j],S.set.dig))<1e-12?' = ':' ≈ '}<b>${fx(C.ti[i][j])}</b><br><span class="small mute">IDF를 반올림하지 않은 값으로 곱한 뒤 마지막에 반올림해요.</span>`});
+
+
+/* ---------- 6. 시각화 ---------- */
+function weights(kind){
+  const M=kind==='tf'?C.tf:C.ti,sel=S.set.wcDoc;
+  const idx=sel==='all'?C.docs.map((_,i)=>i):[+sel].filter(i=>i<C.docs.length);
+  return C.U.map((w,j)=>[w,idx.reduce((s,i)=>s+M[i][j],0)]).filter(a=>a[1]>1e-12).sort((a,b)=>b[1]-a[1]);
+}
+function rViz(){
+  $('#wcDoc').innerHTML=`<option value="all">전체 문서 (합산)</option>`+C.docs.map((d,i)=>`<option value="${i}">${esc(d.name)}</option>`).join('');
+  if(S.set.wcDoc!=='all'&&+S.set.wcDoc>=C.docs.length)S.set.wcDoc='all';
+  $('#wcDoc').value=S.set.wcDoc;$('#wcN').value=S.set.wcN;$('#wcNv').textContent=S.set.wcN;
+  drawViz();
+  $('#wcNote').textContent=S.set.wcDoc==='all'?'전체 문서 대상: TF 기반은 모든 문서의 TF 합, TF-IDF 기반은 모든 문서의 TF-IDF 합으로 그렸어요.':'';
+}
+function drawViz(){
+  const a=weights('tf'),b=weights('ti');
+  const who=S.set.wcDoc==='all'?'전체 문서 (합산)':(C.docs[+S.set.wcDoc]?.name||'');
+  cloud($('#wcTF'),a.slice(0,S.set.wcN),{title:'TF 기반 단어 구름',sub:`${who} · 단어 ${Math.min(S.set.wcN,a.length)}개`,color:'--pri'});
+  cloud($('#wcTI'),b.slice(0,S.set.wcN),{title:'TF-IDF 기반 단어 구름',sub:`${who} · 단어 ${Math.min(S.set.wcN,b.length)}개 · IDF = ${idfLabel()}`,color:'--c2'});
+  bars($('#barTF'),a.slice(0,10));bars($('#barTI'),b.slice(0,10));
+}
+function bars(el,list){const mx=list[0]?.[1]||1;el.innerHTML=list.length?list.map(([w,v])=>`<div class="bar" title="${esc(w)}: ${fx(v)}"><span class="n">${esc(w)}</span><div class="track"><div class="fill" style="width:${(v/mx*100).toFixed(1)}%"></div></div><span class="v">${fx(v)}</span></div>`).join(''):'<p class="mute small">값이 0보다 큰 단어가 없어요.</p>'}
+function cssColor(v){const e=document.createElement('span');e.style.color=`var(${v})`;document.body.appendChild(e);const c=getComputedStyle(e).color;e.remove();return c}
+function cloud(cv,items,opt={}){
+  const box=cv.parentElement,W=box.clientWidth,H=box.clientHeight;if(!W)return;
+  const dpr=window.devicePixelRatio||1;cv.width=W*dpr;cv.height=H*dpr;const ctx=cv.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);
+  const cs=getComputedStyle(document.body),bg=cs.backgroundColor,ink=cs.color,font=cs.fontFamily,col=cssColor(opt.color||'--pri'),mute=cssColor('--mute');
+  ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
+  // 제목 (PNG로 저장해도 함께 남도록 그림 안에 넣음)
+  const TOP=opt.title?54:4;
+  if(opt.title){ctx.textAlign='left';ctx.textBaseline='alphabetic';ctx.fillStyle=col;ctx.fillRect(14,14,5,32);
+    ctx.fillStyle=ink;ctx.font=`700 17px ${font}`;ctx.fillText(opt.title,27,28);
+    ctx.fillStyle=mute;ctx.font=`500 12.5px ${font}`;ctx.fillText(opt.sub||'',27,45)}
+  ctx.textBaseline='middle';ctx.textAlign='center';
+  if(!items.length){ctx.fillStyle=mute;ctx.font=`15px ${font}`;ctx.fillText('표시할 단어가 없어요',W/2,(TOP+H)/2);return}
+  const AH=H-TOP,cx=W/2,cy=TOP+AH/2;
+  const mx=items[0][1],mn=items[items.length-1][1],minF=13,placed=[];
+  ctx.font=`700 100px ${font}`;
+  const tt=v=>mx===mn?.6:(v-mn)/(mx-mn);let maxF=Math.min(64,W/7);
+  const area=f=>items.reduce((s,[w,v])=>{const fs=minF+(f-minF)*Math.sqrt(tt(v));return s+(ctx.measureText(w).width/100*fs+6)*fs*1.15},0);
+  while(maxF>minF+2&&area(maxF)>W*AH*.42)maxF*=.92;
+  items.forEach(([w,v])=>{
+    const t=tt(v);let fs=minF+(maxF-minF)*Math.sqrt(t);
+    for(let tries=0;tries<6;tries++,fs=Math.max(10,fs*.85)){
+      ctx.font=`700 ${fs}px ${font}`;const tw=ctx.measureText(w).width+6,th=fs*1.1;
+      for(let s=0;s<2400;s++){const ang=s*.21,r=1.6*Math.sqrt(s)*3;const x=cx+r*Math.cos(ang)*1.4,y=cy+r*Math.sin(ang)*.8;
+        const R={x:x-tw/2,y:y-th/2,w:tw,h:th};
+        if(R.x<4||R.y<TOP||R.x+R.w>W-4||R.y+R.h>H-4)continue;
+        if(placed.some(p=>R.x<p.x+p.w&&R.x+R.w>p.x&&R.y<p.y+p.h&&R.y+R.h>p.y))continue;
+        placed.push(R);ctx.globalAlpha=.5+.5*t;ctx.fillStyle=col;ctx.fillText(w,x,y);ctx.globalAlpha=1;return}
+    }
+  });
+}
+$('#wcDoc').addEventListener('change',e=>{S.set.wcDoc=e.target.value;save();rViz()});
+$('#wcN').addEventListener('input',e=>{S.set.wcN=+e.target.value;$('#wcNv').textContent=S.set.wcN;save();drawViz()});
+const roViz=new ResizeObserver(()=>{if(S.step===6&&C)drawViz()});roViz.observe($('#wcTF').parentElement);
+
+/* ---------- 7. 유사도 ---------- */
+function simFormula(){
+  const m=S.set.sm;
+  $('#sbRow').hidden=m==='jaccard';
+  $('#simFormula').innerHTML=m==='cosine'?'<b>코사인 유사도</b> = (A · B) / (|A| |B|) &nbsp;— 1에 가까울수록 비슷해요.'
+    :m==='euclid'?'<b>유클리드 유사도</b> = |A − B| = √(Σ(aᵢ − bᵢ)²) &nbsp;— 0에 가까울수록 비슷해요.'
+    :'<b>자카드 유사도</b> = n(A ∩ B) / n(A ∪ B) &nbsp;— 두 문서의 단어집합으로 계산해요. 1에 가까울수록 비슷해요.';
+  $('#simHint').textContent=m==='euclid'?'(색이 진할수록 가까움 = 비슷함)':'(색이 진할수록 비슷함)';
+}
+function rSim(){
+  $$('#smSeg input').forEach(i=>i.checked=i.value===S.set.sm);$$('#sbSeg input').forEach(i=>i.checked=i.value===S.set.sb);
+  simFormula();
+  const n=C.docs.length,m=S.set.sm,b=S.set.sb,M=[],SH=40;
+  for(let i=0;i<n;i++){M.push([]);for(let j=0;j<n;j++)M[i].push(sim(i,j,m,b))}
+  let mxE=0;M.forEach(r=>r.forEach(v=>{if(isFinite(v))mxE=Math.max(mxE,v)}));
+  const shade=v=>{if(!isFinite(v))return 0;return m==='euclid'?(mxE?1-v/mxE:1):v};
+  const names=C.docs.map(d=>d.name);
+  let best=null;for(let i=0;i<n;i++)for(let j=i+1;j<n;j++){const v=M[i][j];if(!isFinite(v))continue;if(!best||(m==='euclid'?v<best[2]:v>best[2]))best=[i,j,v]}
+  let h=`<table class="t heat"><thead><tr><th></th>${names.map(x=>`<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>`;
+  const PRI=cssColor('--pri');const nn=Math.min(n,SH);h=`<table class="t heat"><thead><tr><th></th>${names.slice(0,nn).map(x=>`<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>`;
+  for(let i=0;i<nn;i++){h+=`<tr><th>${esc(names[i])}</th>`;for(let j=0;j<nn;j++){const s=shade(M[i][j]),p=Math.round(s*70);
+    h+=`<td data-i="${i}" data-j="${j}" style="background:${i===j?'transparent':alpha(PRI,p/100)};${p>42&&i!==j?'color:var(--pri-ink)':''}">${i===j?'<span class="mute">—</span>':esc(fx(M[i][j]))}</td>`}h+='</tr>'}
+  let bestTxt='';if(best){const ties=[];for(let i=0;i<n;i++)for(let j=i+1;j<n;j++)if(isFinite(M[i][j])&&Math.abs(M[i][j]-best[2])<1e-9)ties.push(`<strong>${esc(names[i])}</strong> · <strong>${esc(names[j])}</strong>`);
+    bestTxt=`<p style="padding:8px 12px;margin:0">가장 비슷한 두 문서${ties.length>1?' (동점)':''}: ${ties.slice(0,6).join(', ')}${ties.length>6?' …':''} (${fx(best[2])})</p>`}
+  $('#simTable').innerHTML=h+'</tbody></table>'+(n>SH?`<p class="small" style="padding:8px 12px;margin:0">문서가 ${n}개라 표에는 앞의 ${SH}개만 보여줘요. 아래 비교 표와 ‘가장 비슷한 두 문서’는 모든 문서로 계산했어요.</p>`:'')+bestTxt;
+  $('#simExplain').textContent='표의 칸을 누르면 계산 과정이 여기에 나와요.';
+  // 쌍 비교
+  const prs=[];for(let i=0;i<n;i++)for(let j=i+1;j<n;j++)prs.push([i,j,M[i][j]]);
+  prs.sort((x,y)=>(m==='euclid'?x[2]-y[2]:y[2]-x[2])||0);
+  const ms=m==='jaccard'?'cosine':m,lab=ms==='cosine'?'코사인':'유클리드';
+  $('#pairTable').innerHTML=prs.length?`<table class="t"><thead><tr><th>두 문서</th><th>${lab} (빈도수 벡터)</th><th>${lab} (TF-IDF 벡터)</th><th>자카드</th></tr></thead><tbody>${prs.slice(0,100).map(([i,j])=>`<tr><th>${esc(names[i])} · ${esc(names[j])}</th><td>${fx(sim(i,j,ms,'tf'))}</td><td>${fx(sim(i,j,ms,'tfidf'))}</td><td>${fx(sim(i,j,'jaccard'))}</td></tr>`).join('')}</tbody></table>${prs.length>100?`<p class="small" style="padding:8px 12px;margin:0">가장 비슷한 100쌍만 보여줘요 (전체 ${prs.length}쌍).</p>`:''}`:'<p class="mute" style="padding:10px">문서가 2개 이상이어야 비교할 수 있어요.</p>';
+}
+$('#smSeg').addEventListener('change',e=>{S.set.sm=e.target.value;save();rSim()});
+$('#sbSeg').addEventListener('change',e=>{S.set.sb=e.target.value;save();rSim()});
+$('#simTable').addEventListener('click',e=>{const td=e.target.closest('td[data-i]');if(!td)return;const i=+td.dataset.i,j=+td.dataset.j;if(i===j)return;selCell($('#simTable'),td);
+  const m=S.set.sm,b=S.set.sb,A=(b==='tf'?C.tf:C.ti)[i],B=(b==='tf'?C.tf:C.ti)[j],na=esc(C.docs[i].name),nb=esc(C.docs[j].name),vn=b==='tf'?'빈도수 벡터':'TF-IDF 벡터';
+  let h='';
+  if(m==='cosine'&&(!nrm(A)||!nrm(B))){h=`${vn} 기준 · 성분이 모두 0인 벡터가 있어서 코사인 유사도를 구할 수 없어요(분모가 0). 모든 문서에 나오는 단어만 가진 문서는 log 방식에서 TF-IDF가 모두 0이 될 수 있어요.`}
+  else if(m==='cosine'){const terms=A.map((x,k)=>x&&B[k]?`${fx(x)}×${fx(B[k])}`:null).filter(Boolean);
+    h=`${vn} 기준 · ${na}·${nb} = ${terms.length?terms.slice(0,12).join(' + ')+(terms.length>12?' + …':''):'0'} = <b>${fx(dot(A,B))}</b><br>|${na}| = <b>${fx(nrm(A))}</b>, |${nb}| = <b>${fx(nrm(B))}</b><br>코사인 유사도 = ${fx(dot(A,B))} / (${fx(nrm(A))} × ${fx(nrm(B))}) ≈ <b>${fx(sim(i,j,'cosine',b))}</b><br><span class="small mute">중간 값은 반올림해서 보여 주지만, 계산은 반올림하지 않은 값으로 해요.</span>`}
+  else if(m==='euclid'){const terms=A.map((x,k)=>x!==B[k]?`(${fx(x)}−${fx(B[k])})²`:null).filter(Boolean);
+    h=`${vn} 기준 · √( ${terms.slice(0,12).join(' + ')||'0'}${terms.length>12?' + …':''} ) = <b>${fx(sim(i,j,'euclid',b))}</b>`}
+  else{const a=new Set(C.U.filter((_,k)=>C.tf[i][k]>0)),bb=new Set(C.U.filter((_,k)=>C.tf[j][k]>0)),I=[...a].filter(x=>bb.has(x)),Un=new Set([...a,...bb]);
+    h=`A ∩ B = { ${I.map(esc).join(', ')} } → ${I.length}개 · n(A ∪ B) = ${Un.size}<br>자카드 유사도 = ${I.length} / ${Un.size} = <b>${fx(I.length/Un.size)}</b>`}
+  $('#simExplain').innerHTML=h});
+
+/* ---------- 8. 내보내기 ---------- */
+function aoa(kind){
+  const W=C.U,D=C.docs.map(d=>d.name);
+  if(kind==='docs')return[['문서 이름','본문','추출 단어'],...C.docs.map(d=>[d.name,d.text,(S.toks[d.id]||[]).map(t=>t.w).join(', ')])];
+  if(kind==='tf')return[['TF',...W],...C.tf.map((v,i)=>[D[i],...v]),['합계',...C.total]];
+  if(kind==='idf')return[['',...W],['DF',...C.df],['DF/N',...C.df.map(x=>`${x}/${C.N}`)],[`IDF = ${idfLabel()}`,...C.idf.map(x=>+fx(x))]];
+  if(kind==='tfidf')return[['TF-IDF',...W],...C.ti.map((v,i)=>[D[i],...v.map(x=>+fx(x))])];
+  if(kind==='sim'){const out=[],bs=[['cosine','tf','코사인(빈도수)'],['cosine','tfidf','코사인(TF-IDF)'],['euclid','tf','유클리드(빈도수)'],['euclid','tfidf','유클리드(TF-IDF)'],['jaccard','tf','자카드']];
+    bs.forEach(([m,b,l])=>{out.push([l,...D]);D.forEach((_,i)=>out.push([D[i],...D.map((_,j)=>i===j?'':+fx(sim(i,j,m,b)))]));out.push([])});return out}
+}
+const tsv=a=>a.map(r=>r.map(c=>String(c??'').replace(/[\t\n]/g,' ')).join('\t')).join('\n');
+const csv=a=>'﻿'+a.map(r=>r.map(c=>{let s=String(c??'');if(typeof c==='string'&&/^[=+\-@]/.test(s))s="'"+s;return/[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}).join(',')).join('\r\n');
+async function copy(text){try{await navigator.clipboard.writeText(text);toast('복사했어요. 엑셀이나 한글에 붙여넣으세요')}catch(e){const t=document.createElement('textarea');t.value=text;document.body.appendChild(t);t.select();let ok=false;try{ok=document.execCommand('copy')}catch(e2){}t.remove();toast(ok?'복사했어요':'복사가 막혀 있어요. 표를 직접 드래그해 복사해 주세요')}}
+let DL;const dlReady=(window.claude&&typeof window.claude.use==='function')?window.claude.use('downloads').then(x=>DL=x).catch(()=>DL=null):Promise.resolve(DL=null);
+async function saveFile(name,data){
+  await dlReady;
+  if(DL){try{await DL.save({filename:name,data});toast('저장했어요')}catch(e){toast(e&&e.code==='declined'?'저장을 취소했어요':'저장하지 못했어요. 표 복사를 이용해 주세요')}return}
+  try{const blob=data instanceof Blob?data:new Blob([data]);const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}catch(e){toast('이 화면에서는 저장할 수 없어요. 표 복사를 이용해 주세요')}
+}
+document.addEventListener('click',e=>{
+  const v=e.target.closest('[data-csv]');if(v){compute();saveFile({tf:'TF',idf:'DF_IDF',tfidf:'TF-IDF',sim:'유사도'}[v.dataset.csv]+'.csv',csv(aoa(v.dataset.csv)))}
+  const p=e.target.closest('[data-png]');if(p){$('#'+p.dataset.png).toBlob(b=>b&&saveFile((p.dataset.png==='wcTF'?'단어구름_TF':'단어구름_TF-IDF')+'.png',b))}
+});
+$('#saveXlsx').onclick=async()=>{compute();let X;try{X=await loadXLSX()}catch(e){toast('엑셀 도구를 불러오지 못했어요. CSV로 저장해 주세요');return}
+  const wb=X.utils.book_new();[['문서','docs'],['TF','tf'],['DF_IDF','idf'],['TF-IDF','tfidf'],['유사도','sim']].forEach(([n,k])=>X.utils.book_append_sheet(wb,X.utils.aoa_to_sheet(aoa(k)),n));
+  const out=X.write(wb,{bookType:'xlsx',type:'array'});saveFile('TF-IDF_분석.xlsx',new Blob([out]))};
+function summary(){
+  const K=C.ti.map(keyIdx),n=C.docs.length;let best=null;
+  for(let i=0;i<n;i++)for(let j=i+1;j<n;j++){const v=sim(i,j,'cosine','tfidf');if(isFinite(v)&&(!best||v>best[2]))best=[i,j,v]}
+  let bestTF=null;for(let i=0;i<n;i++)for(let j=i+1;j<n;j++){const v=sim(i,j,'cosine','tf');if(isFinite(v)&&(!bestTF||v>bestTF[2]))bestTF=[i,j,v]}
+  const kl=S.set.key==='topk'?`TF-IDF 상위 ${S.set.k}개(동점 포함)`:S.set.key==='max'?'문서 안 TF-IDF 최댓값':`TF-IDF ${S.set.thr} 이상`;
+  const topTF=C.U.map((w,j)=>[w,C.total[j]]).slice(0,5).map(a=>`${a[0]}(${a[1]})`).join(', ');
+  return[`[TF-IDF 분석 요약]`,`· 문서 수 N = ${C.N}, 전체집합 U의 단어 수 = ${C.U.length}`,`· IDF 계산 방식: ${idfLabel()}`,`· 전체에서 가장 많이 쓰인 단어(TF 합): ${topTF}`,`· 문서별 핵심어 기준: ${kl}`,
+    ...C.docs.map((d,i)=>`   - ${d.name}: ${[...K[i]].sort((a,b)=>C.ti[i][b]-C.ti[i][a]).map(j=>`${C.U[j]}(${fx(C.ti[i][j])})`).join(', ')||'없음'}`),
+    best?`· 가장 비슷한 두 문서(코사인, TF-IDF 벡터): ${C.docs[best[0]].name} · ${C.docs[best[1]].name} = ${fx(best[2])}`:'',
+    bestTF?`· 가장 비슷한 두 문서(코사인, 빈도수 벡터): ${C.docs[bestTF[0]].name} · ${C.docs[bestTF[1]].name} = ${fx(bestTF[2])}`:''].filter(Boolean).join('\n');
+}
+function rExp(){$('#summary').textContent=summary()}
+$('#copySummary').onclick=()=>{compute();copy(summary())};
+
+/* ---------- 설정 공통 ---------- */
+$('#idfSeg').addEventListener('change',e=>{S.set.idf=e.target.value;save();compute();rIDF()});
+$('#digits').addEventListener('change',e=>{S.set.dig=+e.target.value;save();render(S.step)});
+$('#resetAll').onclick=()=>ask('저장된 작업을 지우고 처음부터 시작할까요?','새로 시작',()=>{try{localStorage.removeItem(LS)}catch(e){}location.hash='';location.reload()});
+
+/* ---------- 시작 ---------- */
+const restored=load();
+kStart();
+if(restored)$('#restoreNote').hidden=false;
+$$('#idfSeg input').forEach(i=>i.checked=i.value===S.set.idf);$('#digits').value=S.set.dig;
+const m0=location.hash.match(/step-(\d)/);
+go(m0?+m0[1]:(restored?S.step:1));
+updPreview();syncSeg();
+}
+</script>
+</body>
+</html>
